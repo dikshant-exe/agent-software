@@ -15,7 +15,10 @@ Most software is built for humans: clicky UIs, inconsistent JSON, undocumented e
 - `agent_software/gateway.py` — agent-native API router. Validates, dispatches, and returns structured results/errors.
 - `agent_software/store.py` — file-backed persistence for the registry.
 - `agent_software/models.py` — data models: `Tool`, `Agent`, `Call`, `Result`.
+- `agent_software/agent.py` — base `Agent` class that calls the gateway over HTTP with structured retries.
 - `examples/weather_agent.py` — a working example agent tool.
+- `examples/research_agent.py` — agent that chains fetch + todo.
+- `examples/orchestrator.py` — agent that chains calculate + fetch + todo.
 - `tests/` — tests proving validation and dispatch behave.
 - `docs/AGENT_CONTRACT.md` — the contract every agent-built tool must honor.
 
@@ -62,6 +65,29 @@ print(result)  # -> {"city": "Berlin", "temp_c": 18.2}
 | `fetch` | HTTP GET a URL, return status + text |
 
 Each one registers a strict `input_schema`/`output_schema` and a handler. Add more by following `examples/weather_agent.py`.
+
+## Agents included (`examples/`)
+
+| Agent | What it does |
+|-------|--------------|
+| `research_agent.py` | Fetches a URL, logs a todo to summarize it |
+| `orchestrator.py` | Chains calculate → fetch → todo in one workflow |
+
+Run an agent against a running gateway:
+
+```bash
+# Terminal 1: start the gateway
+python -m agent_software.cli --registry data/registry.json --frontend frontend
+
+# Terminal 2: run an agent
+python -c "
+from examples.research_agent import ResearchAgent
+r = ResearchAgent().research('https://example.com')
+print(r)
+"
+```
+
+The `Agent` base class (`agent_software/agent.py`) POSTs to `/call`, parses the structured `Result`, and retries on `invalid_input` so agents can self-correct.
 
 ## Agent contract
 

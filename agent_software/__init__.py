@@ -5,6 +5,7 @@ from .registry import Registry
 from .schema import SchemaValidator, ValidationError
 from .gateway import Gateway
 from .store import JsonStore
+from .agent import Agent as BaseAgent
 
 __all__ = [
     "Agent",
@@ -16,4 +17,5 @@ __all__ = [
     "ValidationError",
     "Gateway",
     "JsonStore",
+    "BaseAgent",
 ]
