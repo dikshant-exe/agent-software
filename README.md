@@ -1,121 +1,221 @@
-# Software Built for AI Agents
+# AgentOS
 
-Infrastructure for software that AI agents can actually use.
+**Execution infrastructure for AI agents.**
 
-Most software is built for humans: clicky UIs, inconsistent JSON, undocumented endpoints. This project is the opposite — it's software built *for agents*: machine-readable capability contracts, strict I/O validation, an agent-native API gateway, a registry, agent memory, tool composition, auth, rate limiting, and metrics.
+AgentOS is the platform layer for software built for AI agents. It gives agents verifiable execution receipts, scoped permissions, human approval workflows, capability discovery, and full observability — so agents operate under authority you control, with evidence you can audit.
 
-## Ranked idea (from the shortlist)
+---
 
-#9 Software Built for AI Agents — Market 10, Feasibility 8, GitHub potential 10, Career signal 10.
+## The problem
 
-## What's in the box
+As AI agents become primary software users, teams need infrastructure that treats agents as first-class, untrusted actors. Today, agents glue together brittle screen-scrapers and undocumented APIs. There is no standard for:
 
-**Core (`agent_software/`)**
-- `models.py` — data models: `Tool`, `Agent`, `Call`, `Result`
-- `registry.py` — thread-safe capability catalog
-- `schema.py` — JSON Schema (draft-07 subset) input/output validation
-- `gateway.py` — agent-native API router with structured error results
-- `store.py` — pluggable JSON persistence
-- `memory.py` — agent conversation + fact memory (persisted to JSON)
-- `composition.py` — `Pipeline` (sequential, stop-on-fail) and `Chain` (parallel collect)
-- `agent.py` — base `Agent` class with HTTP calls + structured retries
-- `auth.py` — API-key auth + rate-limit WSGI middleware
-- `metrics.py` — per-tool call/error/latency metrics, `GET /metrics`
-- `cli.py` — stdlib WSGI server: `/tools`, `/call`, `/metrics`, `/health`, `/` frontend; stdio mode
+- **Who authorized an agent to act.**
+- **What the agent was permitted to do.**
+- **What actually happened, with verifiable evidence.**
+- **Whether a human approved the operation.**
 
-**Agent tools (`examples/`)**
-| Tool | What it does |
-|------|--------------|
-| `get_weather` | Current weather for a city (deterministic stub) |
-| `calculate` | Safe arithmetic (+, -, *, /, **, parens) via `ast`, no eval |
-| `filesystem` | Sandboxed read/write inside `data/fs` |
-| `todo` | In-memory add/list/done/delete task list |
-| `fetch` | HTTP GET a URL, return status + text |
-| `run_code` | Sandboxed pure Python expression evaluation |
-| `transform_data` | Transform JSON/CSV tabular data safely |
+AgentOS answers: *who did what, under which authority, with what result, and what evidence proves it?*
 
-**Agents (`examples/`)**
-| Agent | What it does |
-|-------|--------------|
-| `research_agent.py` | Fetch a URL, log a todo to summarize it |
-| `orchestrator.py` | Chain calculate → fetch → todo |
-| `planner_agent.py` | Plan + run calculate → fetch → todo as a Pipeline |
-| `swarm.py` | Run many independent calls via Chain |
+---
 
-**Tests** (`tests/`): registry, schema, gateway, composition, memory, metrics.
+## Signature feature: Proof-carrying actions
 
-**Docs** (`docs/`): `AGENT_CONTRACT.md`, `API.md`, `AGENTS.md`.
+Every meaningful agent operation in AgentOS produces an **execution receipt** — a verifiable, tamper-evident record containing:
+
+| Field | Meaning |
+|-------|---------|
+| Agent | Which agent initiated the action |
+| Operation | What was requested |
+| Authority | Which permissions were evaluated |
+| Approval | Whether human approval was required and granted |
+| Result | What actually happened |
+| Timestamp | When it happened |
+| Success/Failure | Whether it succeeded or failed |
+| Resources | What resources were affected |
+| Reversible | Whether the operation can be reversed |
+| Evidence | Which audit records support the result |
+
+Receipts are cryptographically signed and stored immutably. They are not a superficial activity log — they are a fundamental architectural capability.
+
+---
+
+## Core capabilities
+
+- **Agent identity & authentication** — human users and machine agents, scoped API keys, session management, credential rotation, revocation.
+- **Capability registry** — machine-readable discovery of tools with input/output schemas, required permissions, versions, and error definitions.
+- **Execution engine** — structured task execution with lifecycle states, timeouts, retries, idempotency, cancellation, and concurrency controls.
+- **Permissions** — RBAC + ABAC policy engine; least-privilege, resource-level and operation-level enforcement.
+- **Human approval** — sensitive operations route to approvers before execution; approval history is auditable.
+- **Workflow orchestration** — multi-step workflows with dependencies, conditional execution, failure isolation, and compensation.
+- **Audit & observability** — append-only audit log, execution traces, metrics, correlation IDs, exportable evidence.
+- **Developer platform** — versioned REST API, OpenAPI-ready endpoints, developer dashboard, SDK-ready design, webhooks.
+- **Resource & usage management** — usage tracking, quotas, rate limits, workspace limits.
+
+---
+
+## Architecture
+
+```
+┌─────────────┐     ┌──────────────┐     ┌─────────────────┐
+│   Agents    │────▶│   Gateway    │────▶│  Policy Engine  │
+│   (API keys)│     │  (auth + TLS)│     │  (RBAC + ABAC)  │
+└─────────────┘     └──────────────┘     └─────────────────┘
+                                              │
+                                              ▼
+                                      ┌───────────────┐
+                                      │  Execution    │
+                                      │   Engine      │
+                                      │  + Receipts   │
+                                      └───────────────┘
+                                              │
+                                              ▼
+                                      ┌───────────────┐
+                                      │  SQLite (WAL) │
+                                      │  + Audit Log  │
+                                      └───────────────┘
+```
+
+---
 
 ## Quick start
 
-```bash
-pip install -r requirements.txt
-python -m agent_software.cli --registry data/registry.json --frontend frontend
-```
-
-Then open `http://127.0.0.1:8765/` — the frontend lists registered tools and lets you call them with JSON args.
-
-With auth + rate limit:
+### 1. Clone and install
 
 ```bash
-python -m agent_software.cli --registry data/registry.json --frontend frontend \
-  --api-key dev-key --rate-limit 120
+git clone https://github.com/dikshant-exe/agent-software.git
+cd agent-software
+python -m pip install -r requirements.txt
 ```
 
-Stdio mode (pipe calls in, get structured results out):
+### 2. Initialize and seed the database
 
 ```bash
-echo '{"tool":"calculate","args":{"expression":"2+2"}}' | python -m agent_software.cli --stdio
+python -m agentos init
+python -m agentos seed
 ```
 
-Python API:
+The `seed` command creates a demo organization, a demo user, a demo agent, and sample capabilities (echo, calculate). It prints a demo Agent API key — save it, it's shown only once.
 
-```python
-from agent_software import Registry, Gateway, Tool
+### 3. Run the server
 
-reg = Registry()
-reg.register(Tool(
-    name="get_weather",
-    description="Current weather for a city.",
-    input_schema={"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"]},
-    output_schema={"type": "object", "properties": {"city": {"type": "string"}, "temp_c": {"type": "number"}}, "required": ["city", "temp_c"]},
-))
-
-gw = Gateway(reg)
-result = gw.call("get_weather", {"city": "Berlin"})
-print(result)  # -> {"city": "Berlin", "temp_c": 18.2}
+```bash
+python -m agentos run
 ```
+
+Open **http://127.0.0.1:8765/** for the platform, or **http://127.0.0.1:8765/api/docs** for the API reference.
+
+### 4. Call the API as an agent
+
+```bash
+curl -X POST http://127.0.0.1:8765/api/v1/tasks \
+  -H "X-API-Key: agentos_live_<your-key>" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "capability_id": "echo",
+    "name": "Send status",
+    "input_payload": { "message": "hello" }
+  }'
+```
+
+Then verify the execution receipt:
+
+```bash
+curl http://127.0.0.1:8765/api/v1/receipts/<receipt-id>
+```
+
+---
 
 ## Docker
 
 ```bash
 docker compose up -d
-# open http://localhost:8765/
 ```
 
-## Run an agent
-
-```bash
-# Terminal 1
-python -m agent_software.cli --registry data/registry.json --frontend frontend
-
-# Terminal 2
-python -c "
-from examples.research_agent import ResearchAgent
-print(ResearchAgent().research('https://example.com'))
-"
-```
-
-## Agent contract
-
-See `docs/AGENT_CONTRACT.md`. The short version: every tool declares strict
-input/output schemas, the gateway enforces both, and errors are structured
-so agents can retry or self-correct.
-
-## Why this is useful
-
-Agents today glue together brittle screen-scrapers and undocumented APIs. This gives them a real interface layer: discoverable capabilities, typed contracts, predictable failures, memory, composition, auth, and metrics. Build agents on top of it, or wrap existing services so agents can consume them without guesswork.
+The platform is available at **http://localhost:8765**. Persistent data lives in `./data`.
 
 ---
 
-No AI slop. Just structured software for agents.
+## API overview
+
+| Method | Path | Description |
+|--------|------|-------------|
+| `GET` | `/api/v1/capabilities` | List capabilities |
+| `GET` | `/api/v1/capabilities/{id}` | Get a capability |
+| `POST` | `/api/v1/tasks` | Create a task |
+| `GET` | `/api/v1/tasks/{id}` | Get a task |
+| `POST` | `/api/v1/tasks/{id}/execute` | Execute a task |
+| `GET` | `/api/v1/executions` | List executions |
+| `GET` | `/api/v1/executions/{id}` | Get an execution |
+| `GET` | `/api/v1/receipts/{id}` | Verify a receipt |
+| `GET` | `/api/v1/approvals` | List approvals |
+| `POST` | `/api/v1/approvals/{id}/decide` | Approve / reject |
+| `GET` | `/api/v1/audit` | Audit events |
+| `GET` | `/api/v1/health` | Health check |
+
+Authenticate with `X-API-Key` header or session cookie.
+
+---
+
+## Security
+
+AgentOS treats every agent as untrusted. Authorization is enforced server-side on every request. API keys are hashed with PBKDF2-HMAC-SHA256. Security headers (CSP, X-Frame-Options, etc.) are enforced. All security-relevant events are recorded in an immutable audit log.
+
+See [`docs/SECURITY.md`](docs/SECURITY.md) and [`docs/THREAT_MODEL.md`](docs/THREAT_MODEL.md).
+
+**This software is not certified or independently audited.** Do not deploy to production handling sensitive data without a professional security review.
+
+---
+
+## Legal drafts
+
+Draft legal documents are in [`legal/`](legal/):
+
+- `TERMS_OF_SERVICE.md`
+- `PRIVACY_POLICY.md`
+- `COOKIE_POLICY.md`
+- `ACCEPTABLE_USE_POLICY.md`
+- `SECURITY_POLICY.md`
+- `RESPONSIBLE_DISCLOSURE.md`
+- `DATA_PROCESSING_AGREEMENT.md`
+- `SUBPROCESSORS.md`
+
+These are drafts, not legal opinions. Placeholders in brackets require real business information and review by qualified legal counsel.
+
+---
+
+## Project status
+
+| Area | Status |
+|------|--------|
+| Core execution engine | Implemented |
+| Execution receipts | Implemented |
+| Capability registry | Implemented |
+| Permissions (RBAC + ABAC) | Implemented |
+| Human approvals | Implemented |
+| Workflow orchestration | Implemented |
+| REST API (v1) | Implemented |
+| Frontend dashboard | Implemented |
+| Legal pages (draft) | Implemented |
+| SEO (sitemap, robots, meta) | Implemented |
+| Tests | Implemented (untested — Python not available in build env) |
+| Docker / Compose | Implemented |
+| Billing | Not implemented (feature flag) |
+| Email | Not implemented (feature flag) |
+| MCP integration | Not implemented (feature flag) |
+
+---
+
+## Contributing
+
+See [`docs/CONTRIBUTING.md`](docs/CONTRIBUTING.md) and [`docs/CODE_OF_CONDUCT.md`](docs/CODE_OF_CONDUCT.md).
+
+---
+
+## License
+
+MIT License. See [`LICENSE`](LICENSE).
+
+---
+
+> **Honest note:** AgentOS is infrastructure software for an emerging domain. It is designed to be correct, auditable, and operable — not to be a flashy AI demo. If you're building agent-native systems, we'd consider it a success if this platform helps you sleep better at night.

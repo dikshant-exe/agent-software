@@ -1,0 +1,70 @@
+<header class="header">
+  <div class="header-inner">
+    <div class="brand">
+      <div class="brand-mark">A</div>
+      <div>AgentOS</div>
+    </div>
+    <nav class="nav-links">
+      <a href="/dashboard">Dashboard</a>
+      <a href="/approvals" class="active">Approvals</a>
+    </nav>
+  </div>
+</header>
+
+<div class="app-main">
+  <div class="card-header" style="margin-bottom: var(--space-6);">
+    <h1>Approval centre</h1>
+    <p style="color: var(--color-text-secondary); font-size: var(--text-sm);">Review and approve or reject agent operations requiring human sign-off.</p>
+  </div>
+
+  <div class="table-wrap">
+    <table>
+      <thead><tr>
+        <th>Task</th>
+        <th>Requested by</th>
+        <th>Status</th>
+        <th>Expires</th>
+        <th>Action</th>
+      </tr></thead>
+      <tbody id="appr-body">
+        <tr><td colspan="5" style="color:var(--color-text-muted);">Loading…</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<script src="/static/js/app.js"></script>
+<script>
+(async () => {
+  const api = new window.AgentOSAPI();
+  api.setToken(localStorage.getItem("agentos_token") || "");
+  try {
+    const data = await api.listApprovals();
+    document.getElementById("appr-body").innerHTML = (data.approvals || []).map(a => `
+      <tr>
+        <td style="font-size: var(--text-xs);">${a.task_id}</td>
+        <td style="font-size: var(--text-xs);">${a.requested_by_agent_id}</td>
+        <td>${window.renderBadge(a.status)}</td>
+        <td>${window.formatDate(a.expires_at)}</td>
+        <td>
+          <button class="btn btn-primary btn-sm" onclick="decide('${a.id}', true)">Approve</button>
+          <button class="btn btn-outline btn-sm" onclick="decide('${a.id}', false)">Reject</button>
+        </td>
+      </tr>
+    `).join("") || "<tr><td colspan='5' style='color:var(--color-text-muted);'>No pending approvals.</td></tr>";
+  } catch (err) {
+    document.getElementById("appr-body").innerHTML = '<tr><td colspan="5" style="color:var(--color-error);">Failed to load approvals.</td></tr>';
+  }
+})();
+
+async function decide(id, approved) {
+  const api = new window.AgentOSAPI();
+  api.setToken(localStorage.getItem("agentos_token") || "");
+  try {
+    await api.decideApproval(id, approved, prompt("Comment (optional):") || "");
+    location.reload();
+  } catch (err) {
+    alert(err.message || "Decision failed");
+  }
+}
+</script>

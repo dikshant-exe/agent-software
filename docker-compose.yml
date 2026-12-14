@@ -1,17 +1,21 @@
 version: "3.8"
 
 services:
-  agent-gateway:
+  agentos:
     build: .
     ports:
       - "8765:8765"
     environment:
-      - REGISTRY=/data/registry.json
-      - MEMORY=/data/memory.json
+      - APP_ENV=production
+      - APP_DEBUG=false
       - HOST=0.0.0.0
       - PORT=8765
-      - API_KEY=dev-key
-      - RATE_LIMIT=120
+      - DB_PATH=/data/agentos.db
+      - APP_SECRET=${APP_SECRET:-change-me-in-production}
+      - SESSION_COOKIE_SECURE=${SESSION_COOKIE_SECURE:-false}
+      - RATE_LIMIT_ENABLED=true
+      - RATE_LIMIT_REQUESTS=120
+      - RATE_LIMIT_WINDOW=60
     volumes:
       - ./data:/data
     restart: unless-stopped

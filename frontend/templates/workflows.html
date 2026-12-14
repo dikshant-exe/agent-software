@@ -1,0 +1,54 @@
+<header class="header">
+  <div class="header-inner">
+    <div class="brand">
+      <div class="brand-mark">A</div>
+      <div>AgentOS</div>
+    </div>
+    <nav class="nav-links">
+      <a href="/dashboard">Dashboard</a>
+      <a href="/workflows" class="active">Workflows</a>
+    </nav>
+  </div>
+</header>
+
+<div class="app-main">
+  <div class="card-header" style="margin-bottom: var(--space-6);">
+    <h1>Workflow orchestration</h1>
+    <p style="color: var(--color-text-secondary); font-size: var(--text-sm);">Multi-step agent workflows with failure isolation.</p>
+  </div>
+
+  <div class="table-wrap">
+    <table>
+      <thead><tr>
+        <th>Name</th>
+        <th>Status</th>
+        <th>Steps</th>
+        <th>Created</th>
+      </tr></thead>
+      <tbody id="wf-body">
+        <tr><td colspan="4" style="color:var(--color-text-muted);">Loading…</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<script src="/static/js/app.js"></script>
+<script>
+(async () => {
+  const api = new window.AgentOSAPI();
+  api.setToken(localStorage.getItem("agentos_token") || "");
+  try {
+    const data = await api.listExecutions(); // placeholder: workflows share execution listing
+    document.getElementById("wf-body").innerHTML = (data.executions || []).slice(0, 5).map(e => `
+      <tr>
+        <td><strong>Workflow run</strong></td>
+        <td>${window.renderBadge(e.status)}</td>
+        <td>—</td>
+        <td>${window.formatDate(e.started_at)}</td>
+      </tr>
+    `).join("") || "<tr><td colspan='4' style='color:var(--color-text-muted);'>No workflows yet.</td></tr>";
+  } catch (err) {
+    document.getElementById("wf-body").innerHTML = '<tr><td colspan="4" style="color:var(--color-error);">Failed to load workflows.</td></tr>';
+  }
+})();
+</script>

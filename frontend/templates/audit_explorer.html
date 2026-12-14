@@ -1,0 +1,56 @@
+<header class="header">
+  <div class="header-inner">
+    <div class="brand">
+      <div class="brand-mark">A</div>
+      <div>AgentOS</div>
+    </div>
+    <nav class="nav-links">
+      <a href="/dashboard">Dashboard</a>
+      <a href="/audit" class="active">Audit</a>
+    </nav>
+  </div>
+</header>
+
+<div class="app-main">
+  <div class="card-header" style="margin-bottom: var(--space-6);">
+    <h1>Audit explorer</h1>
+    <p style="color: var(--color-text-secondary); font-size: var(--text-sm);">Immutable append-only audit log of all platform events.</p>
+  </div>
+
+  <div class="table-wrap">
+    <table>
+      <thead><tr>
+        <th>Time</th>
+        <th>Actor</th>
+        <th>Action</th>
+        <th>Resource</th>
+        <th>Outcome</th>
+      </tr></thead>
+      <tbody id="audit-body">
+        <tr><td colspan="5" style="color:var(--color-text-muted);">Loading…</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<script src="/static/js/app.js"></script>
+<script>
+(async () => {
+  const api = new window.AgentOSAPI();
+  api.setToken(localStorage.getItem("agentos_token") || "");
+  try {
+    const data = await api.listAudit();
+    document.getElementById("audit-body").innerHTML = (data.events || []).slice(0, 20).map(ev => `
+      <tr>
+        <td style="font-family: var(--font-mono); font-size: var(--text-xs);">${window.formatDate(ev.created_at)}</td>
+        <td style="font-size: var(--text-xs);">${ev.actor_type}: ${ev.actor_id}</td>
+        <td style="font-family: var(--font-mono); font-size: var(--text-xs);">${ev.action}</td>
+        <td style="font-size: var(--text-xs);">${ev.resource_type} ${ev.resource_id || ""}</td>
+        <td>${window.renderBadge(ev.outcome)}</td>
+      </tr>
+    `).join("") || "<tr><td colspan='5' style='color:var(--color-text-muted);'>No audit events yet.</td></tr>";
+  } catch (err) {
+    document.getElementById("audit-body").innerHTML = '<tr><td colspan="5" style="color:var(--color-error);">Failed to load audit events.</td></tr>';
+  }
+})();
+</script>

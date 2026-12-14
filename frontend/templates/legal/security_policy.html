@@ -1,0 +1,26 @@
+<h1>Security Policy</h1>
+<p><em>Last updated: [DATE]</em></p>
+<p><strong>IMPORTANT:</strong> This is a draft security policy provided for illustration. It is not a certification, guarantee, or legal advice.</p>
+
+<h2>1. Security philosophy</h2>
+<p>AgentOS assumes that every actor — including AI agents — is potentially untrusted. Authorization is enforced server-side on every request. External content and tool outputs are treated as untrusted data.</p>
+
+<h2>2. Security controls</h2>
+<ul>
+  <li><strong>Authentication:</strong> Human users authenticate via password + session. Agents authenticate via scoped API keys.</li>
+  <li><strong>Authorization:</strong> RBAC + ABAC policy engine enforces least-privilege access on every API call.</li>
+  <li><strong>Secrets:</strong> API keys and passwords are hashed (PBKDF2-HMAC-SHA256) and salted. Plaintext secrets are never stored or logged.</li>
+  <li><strong>Transport:</strong> All API traffic should be served over HTTPS in production.</li>
+  <li><strong>Headers:</strong> Content Security Policy, X-Content-Type-Options, X-Frame-Options, and Referrer-Policy are enforced.</li>
+  <li><strong>Rate limiting:</strong> Per-IP request limits mitigate abuse.</li>
+  <li><strong>Audit:</strong> All security-relevant events are recorded in an immutable append-only audit log.</li>
+</ul>
+
+<h2>3. Tenant isolation</h2>
+<p>All data is scoped to organizations. Queries are filtered by organization_id to prevent cross-tenant data exposure.</p>
+
+<h2>4. Incident response</h2>
+<p>Suspected security incidents are logged, investigated, and affected users are notified in accordance with applicable law.</p>
+
+<h2>5. Contact</h2>
+<p>Security concerns: {{ SECURITY_EMAIL }}</p>

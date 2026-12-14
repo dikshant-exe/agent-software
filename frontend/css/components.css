@@ -1,0 +1,22 @@
+/* AgentOS Components — component-specific styles */
+
+/* Buttons */
+.btn-lg {
+  padding: var(--space-4) var(--space-6);
+  font-size: var(--text-base);
+}
+
+/* Form */
+.form-input::placeholder { color: var(--color-text-muted); }
+
+/* Badge */
+.badge { border: 1px solid transparent; }
+
+/* Card */
+.card-header { gap: var(--space-4); }
+
+/* Table */
+.table-wrap { margin-bottom: var(--space-6); }
+
+/* Alert */
+.alert { font-size: var(--text-sm); }

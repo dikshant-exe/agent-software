@@ -1,0 +1,64 @@
+<header class="header">
+  <div class="header-inner">
+    <div class="brand">
+      <div class="brand-mark">A</div>
+      <div>AgentOS</div>
+    </div>
+    <nav class="nav-links">
+      <a href="/">Platform</a>
+    </nav>
+  </div>
+</header>
+
+<div class="app-main">
+  <div class="card" style="max-width: 420px; margin: var(--space-12) auto;">
+    <div class="card-header">
+      <h2>Sign in</h2>
+      <a href="/" class="btn btn-outline btn-sm">Back to platform</a>
+    </div>
+    <form id="login-form" novalidate>
+      <div class="form-group">
+        <label class="form-label" for="email">Email</label>
+        <input type="email" id="email" name="email" class="form-input" required placeholder="you@company.com">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="password">Password</label>
+        <input type="password" id="password" name="password" class="form-input" required placeholder="••••••••">
+      </div>
+      <div id="login-error" class="form-error" style="display:none;"></div>
+      <button type="submit" class="btn btn-primary" style="width: 100%;">Sign in</button>
+    </form>
+    <p style="margin-top: var(--space-4); text-align: center; color: var(--color-text-muted); font-size: var(--text-sm);">
+      Don't have an account? <a href="/auth/register">Create workspace</a>
+    </p>
+  </div>
+</div>
+
+<script>
+document.getElementById("login-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const form = e.target;
+  const errorEl = document.getElementById("login-error");
+  const btn = form.querySelector('button[type="submit"]');
+  btn.disabled = true;
+  errorEl.style.display = "none";
+  try {
+    const res = await fetch("/api/v1/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email: form.email.value,
+        password: form.password.value,
+      }),
+    });
+    if (!res.ok) throw new Error("Login failed");
+    const data = await res.json();
+    localStorage.setItem("agentos_token", data.token);
+    window.location.href = "/dashboard";
+  } catch (err) {
+    errorEl.textContent = err.message || "Invalid email or password";
+    errorEl.style.display = "block";
+    btn.disabled = false;
+  }
+});
+</script>

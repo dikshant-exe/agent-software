@@ -1,1 +1,5 @@
+# Core runtime (standard library only; jsonschema is optional)
 jsonschema>=4.0
+
+# Development
+pytest>=7.0

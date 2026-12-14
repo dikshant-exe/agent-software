@@ -1,0 +1,35 @@
+<header class="header">
+  <div class="header-inner">
+    <div class="brand">
+      <div class="brand-mark">A</div>
+      <div>AgentOS</div>
+    </div>
+    <nav class="nav-links">
+      <a href="/dashboard">Dashboard</a>
+      <a href="/security" class="active">Security</a>
+    </nav>
+  </div>
+</header>
+
+<div class="app-main">
+  <div class="card">
+    <h1>Security settings</h1>
+    <p style="color: var(--color-text-secondary); font-size: var(--text-sm);">Manage API keys and security configuration for your organization.</p>
+
+    <div class="card-header" style="margin-top: var(--space-6);">
+      <h3>API credentials</h3>
+    </div>
+    <div class="table-wrap" style="margin-top: var(--space-4);">
+      <table>
+        <thead><tr><th>Name</th><th>Prefix</th><th>Last used</th><th>Action</th></tr></thead>
+        <tbody id="keys-body">
+          <tr><td colspan="4" style="color:var(--color-text-muted);">No API credentials yet.</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div style="margin-top: var(--space-6);">
+      <button class="btn btn-primary btn-sm" onclick="alert('API key creation is handled via the CLI: agentos seed')">Create API key</button>
+    </div>
+  </div>
+</div>

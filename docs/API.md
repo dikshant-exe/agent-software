@@ -1,55 +1,97 @@
-# Gateway API
+# API documentation
 
-Base URL: `http://127.0.0.1:8765`
+AgentOS exposes a versioned REST API at `/api/v1`. All responses are JSON.
+
+## Authentication
+
+- Human users: session cookie (`agentos_session`) set after login.
+- Agents / developers: `X-API-Key: agentos_live_...` header.
+
+## Base URL
+
+`http://127.0.0.1:8765/api/v1`
 
 ## Endpoints
 
+### Capabilities
+
 | Method | Path | Description |
 |--------|------|-------------|
-| GET | `/health` | Health check. Returns `{"ok": true, "tools": N}`. |
-| GET | `/tools` | List registered tool names. |
-| POST | `/call` | Invoke a tool. Body: `{"tool": str, "args": dict, "agent_id?": str}`. |
-| GET | `/metrics` | Prometheus-style text metrics. |
+| GET | `/capabilities` | List capabilities for the organization |
+| GET | `/capabilities/{id}` | Get a single capability |
 
-## POST /call request
+### Tasks
+
+| Method | Path | Description |
+|--------|------|-------------|
+| GET | `/tasks` | List tasks |
+| POST | `/tasks` | Create a task |
+| GET | `/tasks/{id}` | Get a task |
+| POST | `/tasks/{id}/execute` | Execute a task (idempotency via `X-Idempotency-Key`) |
+
+### Executions
+
+| Method | Path | Description |
+|--------|------|-------------|
+| GET | `/executions` | List executions |
+| GET | `/executions/{id}` | Get an execution |
+
+### Receipts (proof-carrying actions)
+
+| Method | Path | Description |
+|--------|------|-------------|
+| GET | `/receipts/{id}` | Verify an execution receipt (integrity + signature) |
+
+### Approvals
+
+| Method | Path | Description |
+|--------|------|-------------|
+| GET | `/approvals` | List approvals |
+| POST | `/approvals/{id}/decide` | Approve or reject (`{"approved": bool, "comment": str}`) |
+
+### Audit
+
+| Method | Path | Description |
+|--------|------|-------------|
+| GET | `/audit` | List audit events |
+
+### Auth
+
+| Method | Path | Description |
+|--------|------|-------------|
+| POST | `/auth/login` | Human login (returns session token) |
+| GET | `/auth/me` | Current identity |
+| POST | `/auth/logout` | Logout |
+
+### Health
+
+| Method | Path | Description |
+|--------|------|-------------|
+| GET | `/health` | Health check |
+
+## Error shape
 
 ```json
 {
-  "tool": "get_weather",
-  "args": {"city": "Berlin"},
-  "agent_id": "agent-1"
+  "error": "not_found",
+  "message": "Task not found",
+  "status_code": 404
 }
 ```
 
-`agent_id` is optional and recorded in history/memory.
+Common codes: `invalid_json`, `missing_field`, `unauthorized`, `forbidden`, `not_found`, `execution_error`, `rate_limited`.
 
-## POST /call response
+## Example
 
-```json
-{
-  "ok": true,
-  "data": {"city": "Berlin", "temp_c": 18.2},
-  "error": null,
-  "error_code": null,
-  "tool": "get_weather",
-  "ts": "2026-12-14T00:00:00+00:00"
-}
+Create a task:
+
+```bash
+curl -X POST http://127.0.0.1:8765/api/v1/tasks \
+  -H "X-API-Key: agentos_live_xxx" \
+  -H "Content-Type: application/json" \
+  -d '{"capability_id":"echo","name":"ping","input_payload":{"message":"hi"}}'
 ```
 
-On failure `ok` is false and `error_code` is one of:
-`tool_not_found`, `invalid_input`, `handler_not_found`,
-`invalid_output`, `handler_error`, `parse_error`.
+## SDK
 
-## Auth (optional)
-
-Start with `--api-key key1,key2`. Send `X-API-Key: <key>` on every
-request. `/tools` and `/health` are exempt.
-
-## Rate limit (optional)
-
-Start with `--rate-limit 120` (requests per minute per IP). Exceeding
-returns `429` with `error_code: rate_limited`.
-
-## Frontend
-
-`GET /` serves a single-page app to browse tools and call them interactively.
+No published SDK yet. The API is REST+JSON and trivial to call from any language. Python and TypeScript SDKs are under consideration (see ROADMAP).

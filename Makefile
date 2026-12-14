@@ -1,4 +1,4 @@
-.PHONY: install run test lint fmt clean docker-build docker-up docker-down
+.PHONY: init migrate seed run test lint install docker-build docker-up docker-down clean
 
 PY ?= python3
 
@@ -6,26 +6,29 @@ install:
 	$(PY) -m pip install --upgrade pip
 	$(PY) -m pip install -r requirements.txt
 
-run:
-	$(PY) -m agent_software.cli --registry data/registry.json --frontend frontend
+init:
+	$(PY) -m agentos init
 
-run-auth:
-	$(PY) -m agent_software.cli --registry data/registry.json --frontend frontend --api-key dev-key --rate-limit 120
+migrate:
+	$(PY) -m agentos migrate
+
+seed:
+	$(PY) -m agentos seed
+
+run:
+	$(PY) -m agentos run --host 127.0.0.1 --port 8765
 
 test:
 	$(PY) -m pytest tests/ -v
 
 lint:
-	$(PY) -m ruff check agent_software examples || true
-
-fmt:
-	$(PY) -m ruff format agent_software examples || true
+	$(PY) -m ruff check agentos tests frontend || true
 
 clean:
-	rm -rf .pytest_cache __pycache__ agent_software/__pycache__ examples/__pycache__ tests/__pycache__ data/*.json data/*.tmp build dist *.egg-info
+	rm -rf .pytest_cache __pycache__ agentos/__pycache__ tests/__pycache__ data/*.db data/*.db-wal data/*.db-shm build dist *.egg-info .venv
 
 docker-build:
-	docker build -t agent-software .
+	docker build -t agentos .
 
 docker-up:
 	docker compose up -d

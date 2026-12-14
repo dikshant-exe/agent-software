@@ -1,0 +1,42 @@
+<header class="header">
+  <div class="header-inner">
+    <div class="brand">
+      <div class="brand-mark">A</div>
+      <div>AgentOS</div>
+    </div>
+    <nav class="nav-links">
+      <a href="/status" class="active">Status</a>
+    </nav>
+  </div>
+</header>
+
+<div class="app-main">
+  <div class="card">
+    <h1>System status</h1>
+    <p style="color: var(--color-text-secondary); font-size: var(--text-sm);">Platform health and version information.</p>
+
+    <div class="card-header" style="margin-top: var(--space-6);">
+      <h3>Platform</h3>
+    </div>
+    <table style="margin-top: var(--space-4);">
+      <tbody>
+        <tr><td style="font-size: var(--text-sm); color: var(--color-text-secondary);">Version</td><td style="font-family: var(--font-mono); font-size: var(--text-sm);">1.0.0</td></tr>
+        <tr><td style="font-size: var(--text-sm); color: var(--color-text-secondary);">Environment</td><td><span class="badge bg-active">production</span></td></tr>
+        <tr><td style="font-size: var(--text-sm); color: var(--color-text-secondary);">API</td><td><span class="badge bg-active">v1</span></td></tr>
+      </tbody>
+    </table>
+
+    <div class="card-header" style="margin-top: var(--space-8);">
+      <h3>Components</h3>
+    </div>
+    <table style="margin-top: var(--space-4);">
+      <thead><tr><th>Component</th><th>Status</th></tr></thead>
+      <tbody>
+        <tr><td>API server</td><td>${window.renderBadge('active')}</td></tr>
+        <tr><td>Execution engine</td><td>${window.renderBadge('active')}</td></tr>
+        <tr><td>Database</td><td>${window.renderBadge('active')}</td></tr>
+        <tr><td>Audit log</td><td>${window.renderBadge('active')}</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>

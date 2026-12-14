@@ -1,32 +1,62 @@
-# Bytecode / caches
+# Python
 __pycache__/
 *.py[cod]
-*.pyo
-*.pyd
-
-# Virtual environments
-.venv/
+*$py.class
+*.so
+.Python
 venv/
+.venv/
 env/
+.venv
+.python-version
 
-# IDE
+# Installer logs
+pip-log.txt
+pip-delete-this-directory.txt
+
+# Unit test / coverage reports
+.pytest_cache/
+.coverage
+htmlcov/
+.tox/
+
+# Translations
+*.mo
+*.pot
+
+# Django / other artifacts
+*.log
+
+# Local app data
+data/
+*.db
+*.db-wal
+*.db-shm
+*.tmp
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Editor
 .idea/
 .vscode/
 *.swp
 *.swo
-.DS_Store
+*~
 
-# Packaging
+# Build
 build/
 dist/
 *.egg-info/
 *.egg
+MANIFEST
 
-# Data / registries created at runtime
-data/
-*.json.tmp
-
-# Tests
-.pytest_cache/
-.coverage
-htmlcov/
+# Docker
+.dockerignore

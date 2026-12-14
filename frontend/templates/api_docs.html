@@ -1,0 +1,51 @@
+<header class="header">
+  <div class="header-inner">
+    <div class="brand">
+      <div class="brand-mark">A</div>
+      <div>AgentOS</div>
+    </div>
+    <nav class="nav-links">
+      <a href="/dashboard">Dashboard</a>
+      <a href="/api/docs" class="active">API docs</a>
+    </nav>
+  </div>
+</header>
+
+<div class="app-main">
+  <div class="card">
+    <h1>API documentation</h1>
+    <p style="color: var(--color-text-secondary); margin-bottom: var(--space-6);">
+      AgentOS provides a versioned REST API at <code>/api/v1</code>. Authenticate using an API key in the <code>X-API-Key</code> header.
+    </p>
+
+    <h3>Endpoints</h1>
+    <table>
+      <thead><tr><th>Method</th><th>Path</th><th>Description</th></tr></thead>
+      <tbody>
+        <tr><td>GET</td><td><code>/api/v1/capabilities</code></td><td>List capabilities</td></tr>
+        <tr><td>GET</td><td><code>/api/v1/capabilities/{id}</code></td><td>Get a capability</td></tr>
+        <tr><td>GET</td><td><code>/api/v1/tasks</code></td><td>List tasks</td></tr>
+        <tr><td>POST</td><td><code>/api/v1/tasks</code></td><td>Create a task</td></tr>
+        <tr><td>GET</td><td><code>/api/v1/tasks/{id}</code></td><td>Get a task</td></tr>
+        <tr><td>POST</td><td><code>/api/v1/tasks/{id}/execute</code></td><td>Execute a task</td></tr>
+        <tr><td>GET</td><td><code>/api/v1/executions</code></td><td>List executions</td></tr>
+        <tr><td>GET</td><td><code>/api/v1/executions/{id}</code></td><td>Get an execution</td></tr>
+        <tr><td>GET</td><td><code>/api/v1/receipts/{id}</code></td><td>Verify an execution receipt</td></tr>
+        <tr><td>GET</td><td><code>/api/v1/approvals</code></td><td>List approvals</td></tr>
+        <tr><td>POST</td><td><code>/api/v1/approvals/{id}/decide</code></td><td>Approve or reject</td></tr>
+        <tr><td>GET</td><td><code>/api/v1/audit</code></td><td>List audit events</td></tr>
+        <tr><td>GET</td><td><code>/api/v1/health</code></td><td>Health check</td></tr>
+      </tbody>
+    </table>
+
+    <h3>Example: create a task</h1>
+    <pre><code>POST /api/v1/tasks
+Headers: X-API-Key: agentos_live_...
+
+{
+  "capability_id": "echo",
+  "name": "Send status",
+  "input_payload": { "message": "hello" }
+}</code></pre>
+  </div>
+</div>

@@ -1,0 +1,131 @@
+<header class="header">
+  <div class="header-inner">
+    <div class="brand">
+      <div class="brand-mark">A</div>
+      <div>AgentOS</div>
+    </div>
+    <nav class="nav-links">
+      <a href="/dashboard" class="active">Dashboard</a>
+      <a href="/agents">Agents</a>
+      <a href="/capabilities">Capabilities</a>
+      <a href="/executions">Executions</a>
+      <a href="/workflows">Workflows</a>
+      <a href="/approvals">Approvals</a>
+      <a href="/audit">Audit</a>
+    </nav>
+    <div class="user-area">
+      <div class="user-badge">
+        <span>{{ user_name }}</span>
+        <a href="/auth/login" class="btn btn-outline btn-sm" style="padding: var(--space-1) var(--space-2);">Sign out</a>
+      </div>
+    </div>
+  </div>
+</header>
+
+<div class="app-main">
+  <div class="card-header" style="margin-bottom: var(--space-6);">
+    <h1>Dashboard</h1>
+    <a href="/executions" class="btn btn-outline btn-sm">View all executions</a>
+  </div>
+
+  <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--space-4); margin-bottom: var(--space-8);">
+    <div class="card" style="padding: var(--space-5);">
+      <div style="font-size: var(--text-xs); color: var(--color-text-muted); text-transform: uppercase;">Total tasks</div>
+      <div style="font-size: var(--text-2xl); font-weight: 600; margin-top: var(--space-2);" id="stat-tasks">—</div>
+    </div>
+    <div class="card" style="padding: var(--space-5);">
+      <div style="font-size: var(--text-xs); color: var(--color-text-muted); text-transform: uppercase;">Completed</div>
+      <div style="font-size: var(--text-2xl); font-weight: 600; color: var(--color-success);" id="stat-completed">—</div>
+    </div>
+    <div class="card" style="padding: var(--space-5);">
+      <div style="font-size: var(--text-xs); color: var(--color-text-muted); text-transform: uppercase;">Failed</div>
+      <div style="font-size: var(--text-2xl); font-weight: 600; color: var(--color-error);" id="stat-failed">—</div>
+    </div>
+    <div class="card" style="padding: var(--space-5);">
+      <div style="font-size: var(--text-xs); color: var(--color-text-muted); text-transform: uppercase;">Pending approval</div>
+      <div style="font-size: var(--text-2xl); font-weight: 600; color: var(--color-warning);" id="stat-pending">—</div>
+    </div>
+  </div>
+
+  <div style="display: grid; grid-template-columns: 2fr 1fr; gap: var(--space-6);">
+    <div class="card">
+      <div class="card-header">
+        <h3>Recent executions</h3>
+      </div>
+      <div class="table-wrap" id="recent-executions">
+        <p style="color: var(--color-text-muted);">Loading…</p>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header">
+        <h3>Recent activity</h3>
+      </div>
+      <div class="table-wrap" id="recent-activity">
+        <p style="color: var(--color-text-muted);">Loading…</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="/static/js/app.js"></script>
+<script>
+(async () => {
+  const api = new window.AgentOSAPI();
+  api.setToken(localStorage.getItem("agentos_token") || "");
+
+  try {
+    const [execs, audits] = await Promise.all([
+      api.listExecutions(),
+      api.listAudit(),
+    ]);
+
+    const tBody = document.getElementById("recent-executions");
+    tBody.innerHTML = `
+      <table>
+        <thead><tr>
+          <th>Capability</th>
+          <th>Status</th>
+          <th>Started</th>
+          <th>Duration</th>
+        </tr></thead>
+        <tbody>
+        ${(execs.executions || []).slice(0, 8).map(e => `
+          <tr>
+            <td><code style="font-size: var(--text-xs);">${e.capability_id || "—"}</code></td>
+            <td>${window.renderBadge(e.status)}</td>
+            <td>${window.formatDate(e.started_at)}</td>
+            <td>${e.duration_ms != null ? e.duration_ms + " ms" : "—"}</td>
+          </tr>
+        `).join("") || "<tr><td colspan='4' style='color:var(--color-text-muted);'>No executions yet.</td></tr>"}
+        </tbody>
+      </table>`;
+
+    const aBody = document.getElementById("recent-activity");
+    aBody.innerHTML = `
+      <table>
+        <thead><tr><th>Actor</th><th>Action</th><th>Resource</th><th>Outcome</th><th>Time</th></tr></thead>
+        <tbody>
+        ${(audits.events || []).slice(0, 8).map(ev => `
+          <tr>
+            <td style="font-size: var(--text-xs);">${ev.actor_id}</td>
+            <td style="font-family: var(--font-mono); font-size: var(--text-xs);">${ev.action}</td>
+            <td style="font-size: var(--text-xs);">${ev.resource_type}</td>
+            <td>${window.renderBadge(ev.outcome)}</td>
+            <td>${window.formatDate(ev.created_at)}</td>
+          </tr>
+        `).join("") || "<tr><td colspan='5' style='color:var(--color-text-muted);'>No activity yet.</td></tr>"}
+        </tbody>
+      </table>`;
+
+    // Simple stats
+    document.getElementById("stat-tasks").textContent = (execs.executions || []).length;
+    document.getElementById("stat-completed").textContent = (execs.executions || []).filter(e => e.status === "completed").length;
+    document.getElementById("stat-failed").textContent = (execs.executions || []).filter(e => e.status === "failed").length;
+    document.getElementById("stat-pending").textContent = (execs.executions || []).filter(e => e.status === "pending").length;
+  } catch (err) {
+    console.error(err);
+    document.getElementById("recent-executions").innerHTML = '<p style="color:var(--color-error);">Failed to load executions.</p>';
+    document.getElementById("recent-activity").innerHTML = '<p style="color:var(--color-error);">Failed to load activity.</p>';
+  }
+})();
+</script>

@@ -1,0 +1,63 @@
+<header class="header">
+  <div class="header-inner">
+    <div class="brand">
+      <div class="brand-mark">A</div>
+      <div>AgentOS</div>
+    </div>
+    <nav class="nav-links">
+      <a href="/dashboard">Dashboard</a>
+      <a href="/agents" class="active">Agents</a>
+      <a href="/capabilities">Capabilities</a>
+      <a href="/executions">Executions</a>
+    </nav>
+    <div class="user-area">
+      <a href="/security" class="btn btn-outline btn-sm">API keys</a>
+    </div>
+  </div>
+</header>
+
+<div class="app-main">
+  <div class="card-header" style="margin-bottom: var(--space-6);">
+    <h1>Agents</h1>
+    <a href="/security" class="btn btn-primary btn-sm">Create agent credential</a>
+  </div>
+
+  <div class="table-wrap">
+    <table>
+      <thead><tr>
+        <th>Name</th>
+        <th>Type</th>
+        <th>Status</th>
+        <th>Trust score</th>
+        <th>Created</th>
+      </tr></thead>
+      <tbody id="agents-body">
+        <tr><td colspan="5" style="color:var(--color-text-muted);">Loading…</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<script src="/static/js/app.js"></script>
+<script>
+(async () => {
+  const api = new window.AgentOSAPI();
+  api.setToken(localStorage.getItem("agentos_token") || "");
+  try {
+    // Use direct fetch to agents endpoint (backend returns agents list)
+    const res = await fetch("/api/v1/capabilities", { headers: { "X-API-Key": localStorage.getItem("agentos_token") || "" } });
+    const data = await res.json();
+    document.getElementById("agents-body").innerHTML = (data.capabilities || []).map(c => `
+      <tr>
+        <td><strong>${c.name}</strong></td>
+        <td>service</td>
+        <td>${window.renderBadge(c.status)}</td>
+        <td>0.0</td>
+        <td>${window.formatDate(c.created_at)}</td>
+      </tr>
+    `).join("") || "<tr><td colspan='5' style='color:var(--color-text-muted);'>No agents.</td></tr>";
+  } catch (err) {
+    document.getElementById("agents-body").innerHTML = '<tr><td colspan="5" style="color:var(--color-error);">Failed to load agents.</td></tr>';
+  }
+})();
+</script>
