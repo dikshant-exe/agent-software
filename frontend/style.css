@@ -1,0 +1,47 @@
+* { box-sizing: border-box; }
+body {
+  font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+  margin: 0; background: #0b0c10; color: #c5c6c7;
+}
+header { padding: 1.5rem 2rem; border-bottom: 1px solid #1f2833; }
+header h1 { margin: 0 0 0.25rem; font-size: 1.5rem; letter-spacing: -0.5px; }
+#status { margin: 0; font-size: 0.9rem; color: #66fcb1; }
+#status.bad { color: #ff5f56; }
+
+main { max-width: 900px; margin: 2rem auto; padding: 0 1rem; display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; }
+@media (max-width: 640px) { main { grid-template-columns: 1fr; } }
+
+.card { background: #111318; border: 1px solid #1f2833; border-radius: 8px; padding: 1rem; }
+.card h2 { margin-top: 0; font-size: 1rem; text-transform: uppercase; letter-spacing: 0.5px; color: #66fcb1; }
+
+#toolbar { display: flex; gap: 0.5rem; margin-bottom: 1rem; flex-wrap: wrap; }
+#filter { flex: 1; min-width: 150px; padding: 0.5rem 0.75rem; background: #0b0c10; border: 1px solid #1f2833; border-radius: 4px; color: #c5c6c7; }
+button {
+  padding: 0.5rem 1rem; background: #66fcb1; color: #0b0c10; border: none; border-radius: 4px;
+  font-weight: 600; cursor: pointer;
+}
+button:hover { background: #5cd6a3; }
+
+.tool-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.4rem; }
+.tool-item {
+  padding: 0.5rem 0.75rem; background: #0b0c10; border: 1px solid #1f2833; border-radius: 4px;
+  cursor: pointer; user-select: none; font-family: ui-monospace, SFMono-Regular, monospace; font-size: 0.9rem;
+}
+.tool-item:hover { border-color: #66fcb1; color: #66fcb1; }
+.empty { color: #667; font-style: italic; }
+
+form { display: grid; gap: 0.75rem; }
+label { display: flex; flex-direction: column; gap: 0.35rem; font-size: 0.9rem; color: #a6a8aa; }
+select, textarea {
+  padding: 0.5rem 0.75rem; background: #0b0c10; border: 1px solid #1f2833; border-radius: 4px;
+  color: #c5c6c7; font-family: inherit; font-size: 0.9rem;
+}
+textarea { min-height: 120px; font-family: ui-monospace, SFMono-Regular, monospace; resize: vertical; }
+select { cursor: pointer; }
+button[type="submit"] { align-self: start; }
+
+#call-output { margin-top: 1rem; }
+.result { padding: 0.75rem; border-radius: 4px; font-family: ui-monospace, SFMono-Regular, monospace; font-size: 0.85rem; white-space: pre-wrap; }
+.result.ok { background: #0b2a1d; border: 1px solid #1b5e20; color: #66fcb1; }
+.result.error { background: #2d0b0b; border: 1px solid #5e1b1b; color: #ff5f56; }
+.error { color: #ff5f56; font-size: 0.9rem; }

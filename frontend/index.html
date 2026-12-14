@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Agent Gateway — Software Built for AI Agents</title>
+<link rel="stylesheet" href="style.css">
+<body>
+<header>
+  <h1>Agent Gateway</h1>
+  <p id="status">connecting&hellip;</p>
+</header>
+
+<main>
+  <section class="card">
+    <h2>Registered tools</h2>
+    <div id="toolbar">
+      <input id="filter" placeholder="Filter tools&hellip;" type="text">
+      <button id="refresh">Refresh</button>
+    </div>
+    <ul id="tools" class="tool-list"></ul>
+  </section>
+
+  <section class="card">
+    <h2>Call a tool</h2>
+    <form id="call-form">
+      <label>
+        Tool
+        <select id="call-tool" required></select>
+      </label>
+      <label>
+        Arguments (JSON)
+        <textarea id="call-args" required>{}</textarea>
+      </label>
+      <button type="submit">Call</button>
+    </form>
+    <div id="call-output"></div>
+  </section>
+</main>
+
+<script src="app.js"></script>
+</body>
+</html>

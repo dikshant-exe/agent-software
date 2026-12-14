@@ -23,7 +23,15 @@ Most software is built for humans: clicky UIs, inconsistent JSON, undocumented e
 
 ```bash
 pip install -r requirements.txt
-python -m agent_software.gateway --registry data/registry.json
+python -m agent_software.cli --registry data/registry.json --frontend frontend
+```
+
+Then open `http://127.0.0.1:8765/` — the frontend lists registered tools and lets you call them with JSON args.
+
+Or stdio mode (pipe calls in, get results out):
+
+```bash
+python -m agent_software.cli --stdio
 ```
 
 ```python
@@ -42,6 +50,18 @@ gw = Gateway(reg)
 result = gw.call("get_weather", {"city": "Berlin"})
 print(result)  # -> {"city": "Berlin", "temp_c": 18.2}
 ```
+
+## Tools included (`examples/`)
+
+| Tool | What it does |
+|------|--------------|
+| `get_weather` | Current weather for a city (deterministic stub) |
+| `calculate` | Safe arithmetic (+, -, *, /, **, parens) via `ast`, no eval |
+| `filesystem` | Read/write text files inside `data/fs` (path-escaped sandbox) |
+| `todo` | In-memory add/list/done/delete task list |
+| `fetch` | HTTP GET a URL, return status + text |
+
+Each one registers a strict `input_schema`/`output_schema` and a handler. Add more by following `examples/weather_agent.py`.
 
 ## Agent contract
 
