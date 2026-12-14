@@ -1,0 +1,17 @@
+version: "3.8"
+
+services:
+  agent-gateway:
+    build: .
+    ports:
+      - "8765:8765"
+    environment:
+      - REGISTRY=/data/registry.json
+      - MEMORY=/data/memory.json
+      - HOST=0.0.0.0
+      - PORT=8765
+      - API_KEY=dev-key
+      - RATE_LIMIT=120
+    volumes:
+      - ./data:/data
+    restart: unless-stopped
