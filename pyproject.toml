@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "agent-software"
+version = "0.1.0"
+description = "Infrastructure for software built for AI agents"
+readme = "README.md"
+requires-python = ">=3.9"
+dependencies = [
+    "jsonschema>=4.0",
+]
+
+[project.scripts]
+agent-gateway = "agent_software.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["agent_software*"]
