@@ -1,0 +1,18 @@
+[run]
+source = agentos
+omit =
+    agentos/__init__.py
+    agentos/__main__.py
+    agentos/cli.py
+    agentos/app.py
+    tests/*
+
+[report]
+exclude_lines =
+    pragma: no cover
+    def __repr__
+    raise AssertionError
+    raise NotImplementedError
+
+[html]
+directory = htmlcov

@@ -264,6 +264,21 @@ def approvals_page(environ, start_response):
     return [encoded]
 
 
+def receipts_page(environ, start_response):
+    identity = require_auth(environ)
+    org_id = require_org(identity)
+    meta = seo.SEOMeta(title="Receipts — AgentOS", description="Execution receipts", path="/receipts", noindex=True)
+    body = render_template(
+        "receipts.html",
+        title=meta.title_tag(),
+        seo_tags=meta.all_tags(),
+        site_title=config.SITE_TITLE,
+    )
+    status, headers, encoded = html_response(body)
+    start_response(status, headers)
+    return [encoded]
+
+
 def audit_explorer(environ, start_response):
     identity = require_auth(environ)
     org_id = require_org(identity)
@@ -446,6 +461,7 @@ ROUTES = [
     ("GET", "/executions", execution_console),
     ("GET", "/workflows", workflows_page),
     ("GET", "/approvals", approvals_page),
+    ("GET", "/receipts", receipts_page),
     ("GET", "/audit", audit_explorer),
     ("GET", "/api/docs", api_docs),
     ("GET", "/settings", settings_page),

@@ -23,6 +23,16 @@ def run_command(args):
     run_server(host=args.host, port=args.port)
 
 
+def backup_command(args):
+    from . import backup
+    return backup.main(["--backup", "--out", args.out])
+
+
+def restore_command(args):
+    from . import backup
+    return backup.main(["--restore", "--in", args.in_path])
+
+
 def seed_command(args):
     """Seed the database with demo data for local development."""
     import json
@@ -107,6 +117,14 @@ def main(argv=None):
     run_parser.add_argument("--host", default=config.HOST)
     run_parser.add_argument("--port", type=int, default=config.PORT)
     run_parser.set_defaults(func=run_command)
+
+    backup_parser = sub.add_parser("backup", help="Backup the database")
+    backup_parser.add_argument("--out", help="Output path for backup")
+    backup_parser.set_defaults(func=backup_command)
+
+    restore_parser = sub.add_parser("restore", help="Restore the database")
+    restore_parser.add_argument("--in", dest="in_path", required=True, help="Input backup path")
+    restore_parser.set_defaults(func=restore_command)
 
     args = parser.parse_args(argv)
     if not args.command:

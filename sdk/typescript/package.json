@@ -1,0 +1,19 @@
+{
+  "name": "agentos-sdk",
+  "version": "1.0.0",
+  "description": "TypeScript SDK for AgentOS — execution infrastructure for AI agents",
+  "main": "dist/index.js",
+  "module": "dist/index.esm.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc",
+    "test": "echo \"No test runner configured\" && exit 0"
+  },
+  "files": ["dist"],
+  "publishConfig": {
+    "access": "public"
+  },
+  "devDependencies": {
+    "typescript": "^5.0.0"
+  }
+}

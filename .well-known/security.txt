@@ -1,0 +1,3 @@
+mailto: security@example.com
+preferred-languages: en
+policy: https://github.com/dikshant-exe/agent-software/blob/main/docs/SECURITY.md

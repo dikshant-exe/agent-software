@@ -1,0 +1,91 @@
+<header class="header">
+  <div class="header-inner">
+    <div class="brand">
+      <div class="brand-mark">A</div>
+      <div>AgentOS</div>
+    </div>
+    <nav class="nav-links">
+      <a href="/dashboard">Dashboard</a>
+      <a href="/receipts" class="active">Receipts</a>
+    </nav>
+  </div>
+</header>
+
+<div class="app-main">
+  <div class="card-header" style="margin-bottom: var(--space-6);">
+    <h1>Execution receipts</h1>
+    <p style="color: var(--color-text-secondary); font-size: var(--text-sm);">Verifiable proof-carrying records of every agent operation.</p>
+  </div>
+
+  <div class="card" style="margin-bottom: var(--space-6);">
+    <h3>Verify a receipt</h3>
+    <form id="verify-form" novalidate style="display:flex; gap:var(--space-3);">
+      <input type="text" id="receipt-id" class="form-input" placeholder="Paste receipt ID" required>
+      <button type="submit" class="btn btn-primary">Verify</button>
+    </form>
+    <div id="verify-result" style="margin-top:var(--space-4);"></div>
+  </div>
+
+  <div class="table-wrap">
+    <table>
+      <thead><tr>
+        <th>Receipt ID</th>
+        <th>Execution</th>
+        <th>Task</th>
+        <th>Status</th>
+        <th>Created</th>
+        <th>Verified</th>
+      </tr></thead>
+      <tbody id="receipts-body">
+        <tr><td colspan="6" style="color:var(--color-text-muted);">Loading…</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<script src="/static/js/app.js"></script>
+<script>
+const api = new window.AgentOSAPI();
+api.setToken(localStorage.getItem("agentos_token") || "");
+
+async function loadReceipts() {
+  try {
+    const data = await api.listReceipts();
+    const body = document.getElementById("receipts-body");
+    body.innerHTML = (data.receipts || []).map(r => `
+      <tr>
+        <td style="font-family: var(--font-mono); font-size: var(--text-xs);">${r.id}</td>
+        <td style="font-family: var(--font-mono); font-size: var(--text-xs);">${r.execution_id}</td>
+        <td style="font-size: var(--text-xs);">${r.task_id}</td>
+        <td>${window.renderBadge(r.status)}</td>
+        <td>${window.formatDate(r.created_at)}</td>
+        <td><span class="badge bg-active" style="font-size:var(--text-xs);">verified</span></td>
+      </tr>
+    `).join("") || "<tr><td colspan='6' style='color:var(--color-text-muted);'>No receipts yet.</td></tr>";
+  } catch (err) {
+    document.getElementById("receipts-body").innerHTML = '<tr><td colspan="6" style="color:var(--color-error);">Failed to load receipts.</td></tr>';
+  }
+}
+
+document.getElementById("verify-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const id = document.getElementById("receipt-id").value.trim();
+  const out = document.getElementById("verify-result");
+  out.innerHTML = '<p style="color:var(--color-text-muted);">Verifying…</p>';
+  try {
+    const v = await api.getReceipt(id);
+    const ok = v.valid;
+    out.innerHTML = `
+      <div class="alert ${ok ? 'alert-success' : 'alert-error'}">
+        <strong>Receipt ${v.receipt_id}</strong><br>
+        Valid: <strong>${ok}</strong> &nbsp;|&nbsp; Hash: ${v.hash_valid} &nbsp;|&nbsp; Signature: ${v.signature_valid}<br>
+        Agent: ${v.receipt_payload.agent_id} &nbsp;|&nbsp; Action: ${v.receipt_payload.action} &nbsp;|&nbsp; Status: ${v.receipt_payload.status}<br>
+        <small style="color:var(--color-text-muted);">Created: ${v.created_at}</small>
+      </div>`;
+  } catch (err) {
+    out.innerHTML = `<div class="alert alert-error">Verification failed: ${err.message}</div>`;
+  }
+});
+
+loadReceipts();
+</script>

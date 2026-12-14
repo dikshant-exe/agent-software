@@ -8,7 +8,7 @@ from __future__ import annotations
 import json
 from typing import Any, Callable
 
-from . import auth, config, db
+from . import auth, config, db, security
 from .auth import AuthError, Identity
 from .capabilities import CapabilityRegistry, CapabilityNotFoundError
 from .execution import (
@@ -206,7 +206,24 @@ def create_api_router() -> APIRouter:
             return error_response(404, "not_found", "Receipt not found")
         return json_response(verification)
 
+    def list_receipts(environ, identity):
+        org_id = identity.organization_id
+        engine = ExecutionEngine(org_id)
+        # List receipts via executions query (receipts tied to executions)
+        receipts = []
+        with db.cursor() as cur:
+            cur.execute(
+                "SELECT r.id, r.execution_id, r.receipt_hash, r.created_at, r.revoked_at, e.task_id, e.agent_id, e.status "
+                "FROM execution_receipts r JOIN executions e ON e.id = r.execution_id "
+                "WHERE r.organization_id = ? ORDER BY r.created_at DESC LIMIT ? OFFSET ?",
+                (org_id, 100, 0),
+            )
+            for row in cur.fetchall():
+                receipts.append(dict(row))
+        return json_response({"receipts": receipts, "count": len(receipts)})
+
     router.add("GET", "/v1/receipts/{receipt_id}", get_receipt)
+    router.add("GET", "/v1/receipts", list_receipts)
 
     # ----- Approvals -----
     def list_approvals(environ, identity):
@@ -305,9 +322,69 @@ def create_api_router() -> APIRouter:
 
     # ----- Health -----
     def health(environ, identity=None):
-        return json_response({"status": "ok", "service": "agentos-api"})
+        db_ok = False
+        try:
+            with db.cursor() as cur:
+                cur.execute("SELECT 1")
+                db_ok = cur.fetchone() is not None
+        except Exception:
+            db_ok = False
+        status = "ok" if db_ok else "degraded"
+        return json_response(
+            {"status": status, "service": "agentos-api", "database": db_ok},
+            status=200 if db_ok else 503,
+        )
+
+    def list_api_keys(environ, identity):
+        org_id = identity.organization_id
+        with db.cursor() as cur:
+            cur.execute(
+                "SELECT id, name, key_prefix, last_used_at, expires_at, created_at, revoked_at "
+                "FROM api_keys WHERE user_id = ? AND organization_id = ? ORDER BY created_at DESC",
+                (identity.actor_id, org_id),
+            )
+            keys = [dict(row) for row in cur.fetchall()]
+        return json_response({"api_keys": keys, "count": len(keys)})
+
+    def create_api_key(environ, identity):
+        try:
+            body = _read_body(environ)
+        except Exception:
+            return error_response(400, "invalid_json", "Invalid request body")
+        name = body.get("name")
+        if not name:
+            return error_response(400, "missing_field", "name is required")
+        scopes = body.get("scopes", [])
+        full_key, key_id = auth.create_user_api_key(
+            identity.actor_id, identity.organization_id, name, scopes
+        )
+        # Return full key ONLY once
+        return json_response({
+            "api_key": full_key,
+            "key_id": key_id,
+            "warning": "Store this key now — it will not be shown again",
+        }, status=201)
+
+    def revoke_api_key(environ, identity, key_id):
+        org_id = identity.organization_id
+        with db.cursor() as cur:
+            cur.execute(
+                "SELECT id FROM api_keys WHERE id = ? AND user_id = ? AND organization_id = ? AND revoked_at IS NULL",
+                (key_id, identity.actor_id, org_id),
+            )
+            if not cur.fetchone():
+                return error_response(404, "not_found", "API key not found")
+        with db.transaction() as conn:
+            conn.execute(
+                "UPDATE api_keys SET revoked_at = ? WHERE id = ?",
+                (security.current_timestamp(), key_id),
+            )
+        return json_response({"ok": True})
 
     router.add("GET", "/v1/health", health)
+    router.add("GET", "/v1/auth/api-keys", list_api_keys)
+    router.add("POST", "/v1/auth/api-keys", create_api_key)
+    router.add("DELETE", "/v1/auth/api-keys/{key_id}", revoke_api_key)
 
     return router
 

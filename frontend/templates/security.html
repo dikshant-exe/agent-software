@@ -12,24 +12,135 @@
 </header>
 
 <div class="app-main">
-  <div class="card">
+  <div class="card-header" style="margin-bottom: var(--space-6);">
     <h1>Security settings</h1>
     <p style="color: var(--color-text-secondary); font-size: var(--text-sm);">Manage API keys and security configuration for your organization.</p>
+  </div>
 
-    <div class="card-header" style="margin-top: var(--space-6);">
-      <h3>API credentials</h3>
-    </div>
-    <div class="table-wrap" style="margin-top: var(--space-4);">
-      <table>
-        <thead><tr><th>Name</th><th>Prefix</th><th>Last used</th><th>Action</th></tr></thead>
-        <tbody id="keys-body">
-          <tr><td colspan="4" style="color:var(--color-text-muted);">No API credentials yet.</td></tr>
-        </tbody>
-      </table>
-    </div>
+  <div class="card-header" style="margin-top: var(--space-6);">
+    <h3>API credentials</h3>
+    <p style="color: var(--color-text-secondary); font-size: var(--text-sm); margin-bottom: var(--space-4);">API keys are shown only once. Store them securely.</p>
+  </div>
 
-    <div style="margin-top: var(--space-6);">
-      <button class="btn btn-primary btn-sm" onclick="alert('API key creation is handled via the CLI: agentos seed')">Create API key</button>
+  <div style="margin-bottom: var(--space-6);">
+    <button class="btn btn-primary btn-sm" onclick="openCreateKeyModal()">Create API key</button>
+  </div>
+
+  <div class="table-wrap">
+    <table>
+      <thead><tr>
+        <th>Name</th>
+        <th>Prefix</th>
+        <th>Last used</th>
+        <th>Created</th>
+        <th>Action</th>
+      </tr></thead>
+      <tbody id="keys-body">
+        <tr><td colspan="5" style="color:var(--color-text-muted);">Loading…</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Create key modal -->
+<div id="create-key-modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.6); z-index:100; padding:var(--space-6);">
+  <div class="card" style="max-width:480px; margin:10% auto;">
+    <h3>Create API key</h3>
+    <form id="create-key-form" novalidate>
+      <div class="form-group">
+        <label class="form-label">Key name</label>
+        <input type="text" id="key-name" name="name" class="form-input" required placeholder="e.g. Production worker">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Scopes (comma-separated)</label>
+        <input type="text" id="key-scopes" name="scopes" class="form-input" placeholder="execute:capability, read:task">
+        <p style="color:var(--color-text-muted); font-size:var(--text-xs);">Leave empty for default scopes.</p>
+      </div>
+      <div id="create-key-error" class="form-error" style="display:none;"></div>
+      <div style="display:flex; gap:var(--space-3); margin-top:var(--space-6);">
+        <button type="button" class="btn btn-outline" onclick="closeCreateKeyModal()">Cancel</button>
+        <button type="submit" class="btn btn-primary">Create</button>
+      </div>
+    </form>
+    <div id="created-key" style="margin-top:var(--space-6); display:none;">
+      <div style="color:var(--color-text-secondary); font-size:var(--text-xs); text-transform:uppercase;">Your API key (copy now)</div>
+      <div style="background:var(--color-bg); border:1px solid var(--color-border); border-radius:var(--radius); padding:var(--space-4); font-family:var(--font-mono); font-size:var(--text-sm); word-break:break-all;" id="created-key-value"></div>
+      <p style="color:var(--color-text-muted); font-size:var(--text-xs); margin-top:var(--space-2);">This key will not be shown again.</p>
     </div>
   </div>
 </div>
+
+<script src="/static/js/app.js"></script>
+<script>
+const api = new window.AgentOSAPI();
+api.setToken(localStorage.getItem("agentos_token") || "");
+
+async function loadKeys() {
+  try {
+    const data = await api.listApiKeys();
+    const body = document.getElementById("keys-body");
+    body.innerHTML = (data.api_keys || []).map(k => `
+      <tr>
+        <td><strong>${k.name}</strong></td>
+        <td style="font-family: var(--font-mono); font-size: var(--text-xs);">${k.key_prefix}…</td>
+        <td>${window.formatDate(k.last_used_at)}</td>
+        <td>${window.formatDate(k.created_at)}</td>
+        <td>
+          <button class="btn btn-danger btn-sm" onclick="revokeKey('${k.id}')">Revoke</button>
+        </td>
+      </tr>
+    `).join("") || "<tr><td colspan='5' style='color:var(--color-text-muted);'>No API keys yet.</td></tr>";
+  } catch (err) {
+    document.getElementById("keys-body").innerHTML = '<tr><td colspan="5" style="color:var(--color-error);">Failed to load keys.</td></tr>';
+  }
+}
+
+async function revokeKey(id) {
+  if (!confirm("Revoke this API key? This cannot be undone.")) return;
+  try {
+    await api.revokeApiKey(id);
+    loadKeys();
+  } catch (err) {
+    alert(err.message || "Revoke failed");
+  }
+}
+
+function openCreateKeyModal() {
+  document.getElementById("create-key-modal").style.display = "block";
+}
+function closeCreateKeyModal() {
+  document.getElementById("create-key-modal").style.display = "none";
+  document.getElementById("created-key").style.display = "none";
+  document.getElementById("create-key-form").reset();
+}
+
+document.getElementById("create-key-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const btn = e.target.querySelector('button[type="submit"]');
+  btn.disabled = true;
+  document.getElementById("create-key-error").style.display = "none";
+  try {
+    const scopes = document.getElementById("key-scopes").value.trim();
+    const body = { name: document.getElementById("key-name").value };
+    if (scopes) body.scopes = scopes.split(",").map(s => s.trim()).filter(Boolean);
+    const data = await api.createApiKey(body);
+    document.getElementById("created-key-value").textContent = data.api_key;
+    document.getElementById("created-key").style.display = "block";
+    e.target.reset();
+    btn.disabled = true;
+    btn.textContent = "Created";
+    setTimeout(() => { closeCreateKeyModal(); loadKeys(); }, 1500);
+  } catch (err) {
+    document.getElementById("create-key-error").textContent = err.message || "Create failed";
+    document.getElementById("create-key-error").style.display = "block";
+    btn.disabled = false;
+  }
+});
+
+loadKeys();
+
+// Close modal on outside click
+document.getElementById("create-key-modal").addEventListener("click", (e) => {
+  if (e.target === document.getElementById("create-key-modal")) closeCreateKeyModal();
+});
+</script>

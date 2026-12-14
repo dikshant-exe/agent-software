@@ -1,0 +1,534 @@
+openapi: 3.0.3
+info:
+  title: AgentOS API
+  description: |
+    Execution infrastructure for AI agents. Provides capability discovery,
+    scoped permissions, human approval workflows, structured execution with
+    proof-carrying receipts, and an immutable audit log.
+  version: 1.0.0
+  contact:
+    name: AgentOS Support
+    email: support@example.com
+  license:
+    name: MIT
+    url: https://opensource.org/licenses/MIT
+servers:
+  - url: http://127.0.0.1:8765
+    description: Local development
+  - url: https://api.agentos.example.com
+    description: Production
+tags:
+  - name: capabilities
+    description: Discoverable agent capabilities
+  - name: tasks
+    description: Agent-initiated units of work
+  - name: executions
+    description: Individual task runs
+  - name: receipts
+    description: Verifiable proof-carrying execution receipts
+  - name: approvals
+    description: Human-in-the-loop approvals
+  - name: audit
+    description: Immutable audit log
+  - name: auth
+    description: Authentication and session management
+  - name: health
+    description: System health
+
+components:
+  securitySchemes:
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: X-API-Key
+      description: Agent API key (agentos_live_...)
+    SessionAuth:
+      type: apiKey
+      in: cookie
+      name: agentos_session
+      description: Human user session cookie
+
+  schemas:
+    Capability:
+      type: object
+      properties:
+        id: {type: string}
+        organization_id: {type: string}
+        name: {type: string}
+        slug: {type: string}
+        description: {type: string}
+        input_schema: {type: object}
+        output_schema: {type: object}
+        required_permissions: {type: array, items: {type: string}}
+        execution_constraints: {type: object}
+        version: {type: string}
+        status: {type: string}
+        is_mcp: {type: boolean}
+        mcp_server_uri: {type: string}
+        error_definitions: {type: array}
+        documentation_url: {type: string}
+        created_at: {type: string}
+        updated_at: {type: string}
+
+    Task:
+      type: object
+      properties:
+        id: {type: string}
+        organization_id: {type: string}
+        workspace_id: {type: string}
+        agent_id: {type: string}
+        capability_id: {type: string}
+        name: {type: string}
+        description: {type: string}
+        input_payload: {type: object}
+        status: {type: string, enum: [pending, approved, running, completed, failed, cancelled, rejected]}
+        priority: {type: integer}
+        requires_approval: {type: boolean}
+        approved_by: {type: string}
+        approved_at: {type: string}
+        rejection_reason: {type: string}
+        timeout_seconds: {type: integer}
+        started_at: {type: string}
+        completed_at: {type: string}
+        created_at: {type: string}
+        updated_at: {type: string}
+
+    Execution:
+      type: object
+      properties:
+        id: {type: string}
+        task_id: {type: string}
+        organization_id: {type: string}
+        agent_id: {type: string}
+        capability_id: {type: string}
+        status: {type: string, enum: [running, completed, failed, cancelled, timed_out]}
+        input_payload: {type: object}
+        output_payload: {type: object}
+        error_code: {type: string}
+        error_message: {type: string}
+        started_at: {type: string}
+        completed_at: {type: string}
+        duration_ms: {type: integer}
+        correlation_id: {type: string}
+        idempotency_key: {type: string}
+        retry_count: {type: integer}
+        max_retries: {type: integer}
+        resources_affected: {type: array, items: {type: string}}
+        reversible: {type: boolean}
+        created_at: {type: string}
+        updated_at: {type: string}
+
+    ExecutionReceipt:
+      type: object
+      properties:
+        receipt_id: {type: string}
+        receipt_hash: {type: string}
+        signature: {type: string}
+        algorithm: {type: string}
+        receipt_payload: {type: object}
+        verified: {type: boolean}
+
+    Approval:
+      type: object
+      properties:
+        id: {type: string}
+        task_id: {type: string}
+        organization_id: {type: string}
+        requested_by_agent_id: {type: string}
+        requested_by_user_id: {type: string}
+        approver_user_id: {type: string}
+        status: {type: string, enum: [pending, approved, rejected, expired]}
+        reason: {type: string}
+        reviewer_comment: {type: string}
+        expires_at: {type: string}
+        decided_at: {type: string}
+        created_at: {type: string}
+        updated_at: {type: string}
+
+    AuditEvent:
+      type: object
+      properties:
+        id: {type: string}
+        organization_id: {type: string}
+        actor_type: {type: string}
+        actor_id: {type: string}
+        action: {type: string}
+        resource_type: {type: string}
+        resource_id: {type: string}
+        outcome: {type: string}
+        details: {type: object}
+        ip_address: {type: string}
+        user_agent: {type: string}
+        correlation_id: {type: string}
+        created_at: {type: string}
+
+    Error:
+      type: object
+      properties:
+        error: {type: string}
+        message: {type: string}
+        status_code: {type: integer}
+
+    Health:
+      type: object
+      properties:
+        status: {type: string}
+        service: {type: string}
+
+  parameters:
+    XIdempotencyKey:
+      in: header
+      name: X-Idempotency-Key
+      required: false
+      schema:
+        type: string
+      description: Idempotency key for safe retries
+
+paths:
+  /health:
+    get:
+      tags: [health]
+      summary: Health check
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Health'}
+
+  /v1/capabilities:
+    get:
+      tags: [capabilities]
+      summary: List capabilities
+      security: [{ApiKeyAuth: []}, {SessionAuth: []}]
+      parameters:
+        - in: query
+          name: status
+          schema: {type: string}
+        - in: query
+          name: slug
+          schema: {type: string}
+        - in: query
+          name: limit
+          schema: {type: integer, default: 100}
+        - in: query
+          name: offset
+          schema: {type: integer, default: 0}
+      responses:
+        '200':
+          description: List of capabilities
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  capabilities: {type: array, items: {$ref: '#/components/schemas/Capability'}}
+                  count: {type: integer}
+
+  /v1/capabilities/{capability_id}:
+    get:
+      tags: [capabilities]
+      summary: Get a capability
+      security: [{ApiKeyAuth: []}, {SessionAuth: []}]
+      parameters:
+        - in: path
+          name: capability_id
+          required: true
+          schema: {type: string}
+      responses:
+        '200':
+          description: Capability
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  capability: {$ref: '#/components/schemas/Capability'}
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+
+  /v1/tasks:
+    get:
+      tags: [tasks]
+      summary: List tasks
+      security: [{ApiKeyAuth: []}, {SessionAuth: []}]
+      parameters:
+        - in: query
+          name: status
+          schema: {type: string}
+        - in: query
+          name: agent_id
+          schema: {type: string}
+        - in: query
+          name: limit
+          schema: {type: integer, default: 50}
+        - in: query
+          name: offset
+          schema: {type: integer, default: 0}
+      responses:
+        '200':
+          description: List of tasks
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  tasks: {type: array, items: {$ref: '#/components/schemas/Task'}}
+                  count: {type: integer}
+
+    post:
+      tags: [tasks]
+      summary: Create a task
+      security: [{ApiKeyAuth: []}, {SessionAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [capability_id, name]
+              properties:
+                workspace_id: {type: string}
+                capability_id: {type: string}
+                name: {type: string}
+                description: {type: string}
+                input_payload: {type: object, default: {}}
+                priority: {type: integer, default: 0}
+                requires_approval: {type: boolean, default: false}
+                timeout_seconds: {type: integer, default: 300}
+                idempotency_key: {type: string}
+      responses:
+        '201':
+          description: Task created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  task: {$ref: '#/components/schemas/Task'}
+        '400':
+          description: Bad request
+        '403':
+          description: Forbidden / approval required
+
+  /v1/tasks/{task_id}:
+    get:
+      tags: [tasks]
+      summary: Get a task
+      security: [{ApiKeyAuth: []}, {SessionAuth: []}]
+      parameters:
+        - in: path
+          name: task_id
+          required: true
+          schema: {type: string}
+      responses:
+        '200':
+          description: Task
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  task: {$ref: '#/components/schemas/Task'}
+        '404':
+          description: Not found
+
+  /v1/tasks/{task_id}/execute:
+    post:
+      tags: [executions]
+      summary: Execute a task
+      security: [{ApiKeyAuth: []}, {SessionAuth: []}]
+      parameters:
+        - {$ref: '#/components/parameters/XIdempotencyKey'}
+      responses:
+        '200':
+          description: Execution result
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  execution: {$ref: '#/components/schemas/Execution'}
+        '403':
+          description: Approval required
+        '404':
+          description: Not found
+
+  /v1/executions:
+    get:
+      tags: [executions]
+      summary: List executions
+      security: [{ApiKeyAuth: []}, {SessionAuth: []}]
+      parameters:
+        - in: query
+          name: task_id
+          schema: {type: string}
+        - in: query
+          name: status
+          schema: {type: string}
+        - in: query
+          name: limit
+          schema: {type: integer, default: 50}
+        - in: query
+          name: offset
+          schema: {type: integer, default: 0}
+      responses:
+        '200':
+          description: List of executions
+
+  /v1/executions/{execution_id}:
+    get:
+      tags: [executions]
+      summary: Get an execution
+      security: [{ApiKeyAuth: []}, {SessionAuth: []}]
+      parameters:
+        - in: path
+          name: execution_id
+          required: true
+          schema: {type: string}
+      responses:
+        '200':
+          description: Execution
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  execution: {$ref: '#/components/schemas/Execution'}
+        '404':
+          description: Not found
+
+  /v1/receipts/{receipt_id}:
+    get:
+      tags: [receipts]
+      summary: Verify an execution receipt
+      security: [{ApiKeyAuth: []}, {SessionAuth: []}]
+      parameters:
+        - in: path
+          name: receipt_id
+          required: true
+          schema: {type: string}
+      responses:
+        '200':
+          description: Receipt verification
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ExecutionReceipt'}
+        '404':
+          description: Not found
+
+  /v1/approvals:
+    get:
+      tags: [approvals]
+      summary: List approvals
+      security: [{ApiKeyAuth: []}, {SessionAuth: []}]
+      parameters:
+        - in: query
+          name: status
+          schema: {type: string}
+        - in: query
+          name: limit
+          schema: {type: integer, default: 50}
+        - in: query
+          name: offset
+          schema: {type: integer, default: 0}
+      responses:
+        '200':
+          description: List of approvals
+
+  /v1/approvals/{approval_id}/decide:
+    post:
+      tags: [approvals]
+      summary: Approve or reject an approval
+      security: [{ApiKeyAuth: []}, {SessionAuth: []}]
+      parameters:
+        - in: path
+          name: approval_id
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [approved]
+              properties:
+                approved: {type: boolean}
+                comment: {type: string}
+      responses:
+        '200':
+          description: Decision recorded
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  task: {$ref: '#/components/schemas/Task'}
+
+  /v1/audit:
+    get:
+      tags: [audit]
+      summary: List audit events
+      security: [{ApiKeyAuth: []}, {SessionAuth: []}]
+      parameters:
+        - in: query
+          name: actor_type
+          schema: {type: string}
+        - in: query
+          name: action
+          schema: {type: string}
+        - in: query
+          name: start_at
+          schema: {type: string}
+        - in: query
+          name: end_at
+          schema: {type: string}
+        - in: query
+          name: limit
+          schema: {type: integer, default: 100}
+        - in: query
+          name: offset
+          schema: {type: integer, default: 0}
+      responses:
+        '200':
+          description: List of audit events
+
+  /v1/auth/login:
+    post:
+      tags: [auth]
+      summary: Human login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: {type: string}
+                password: {type: string}
+      responses:
+        '200':
+          description: Login successful
+
+  /v1/auth/me:
+    get:
+      tags: [auth]
+      summary: Current identity
+      security: [{ApiKeyAuth: []}, {SessionAuth: []}]
+      responses:
+        '200':
+          description: Identity
+
+  /v1/auth/logout:
+    post:
+      tags: [auth]
+      summary: Logout
+      security: [{SessionAuth: []}]
+      responses:
+        '200':
+          description: Logged out
