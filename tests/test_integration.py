@@ -331,8 +331,8 @@ def test_receipt_tamper_detected(exec_engine, org_id, identity_agent, agent_id, 
         identity=identity_agent,
         workspace_id=None,
         capability_id=capability_id,
-        name("Tamper test"),
-        input_payload({"message": "x"}),
+        name="Tamper test",
+        input_payload={"message": "x"},
     )
     execution = exec_engine.execute_task(identity=identity_agent, task_id=task["id"])
     receipt = exec_engine.generate_receipt(execution["id"])
