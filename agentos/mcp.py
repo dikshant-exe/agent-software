@@ -12,7 +12,6 @@ from __future__ import annotations
 import json
 from typing import Any, Optional
 
-from . import config
 from .auth import Identity
 from .capabilities import CapabilityRegistry
 from .execution import ExecutionEngine, ApprovalRequiredError

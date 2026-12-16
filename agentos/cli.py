@@ -104,6 +104,26 @@ def seed_command(args):
     print(f"Demo Agent API Key: {full_key}")
     print(f"Demo User: demo@example.com / demo12345")
 
+    # Bootstrap a demo policy so the seeded capabilities are executable by
+    # the demo agent (authorization is fail-closed by default).
+    from .permissions import PolicyEngine
+    engine = PolicyEngine(org_id)
+    # permission + policy rows are created directly so the engine can evaluate them.
+    perm_id = security.generate_id()
+    policy_id = security.generate_id()
+    now = security.current_timestamp()
+    with db.transaction() as conn:
+        conn.execute(
+            "INSERT INTO permissions (id, organization_id, name, slug, resource_type, action, conditions, created_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (perm_id, org_id, "Execute demo capabilities", "execute-demo-capabilities", "capability", "execute", "{}", now),
+        )
+        conn.execute(
+            "INSERT INTO policies (id, organization_id, name, subject_type, subject_id, permission_id, effect, conditions, created_at, updated_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, 'allow', '{}', ?, ?)",
+            (policy_id, org_id, "Demo agent can execute demo capabilities", "agent", agent_id, perm_id, now, now),
+        )
+
 
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="agentos", description="AgentOS CLI")
