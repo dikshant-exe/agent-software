@@ -3,18 +3,27 @@ requires = ["setuptools>=61.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "agent-software"
-version = "0.1.0"
-description = "Infrastructure for software built for AI agents"
+name = "agentos"
+version = "1.0.0"
+description = "Execution infrastructure for AI agents — verifiable receipts, scoped permissions, human approval workflows"
 readme = "README.md"
-requires-python = ">=3.9"
+requires-python = ">=3.10"
 dependencies = [
     "jsonschema>=4.0",
 ]
 
 [project.scripts]
-agent-gateway = "agent_software.cli:main"
+agentos = "agentos.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["."]
-include = ["agent_software*"]
+include = ["agentos*", "agent_software*"]
+
+[tool.setuptools.package-data]
+agentos = ["py.typed"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py39"
+select = ["E", "F", "B", "I", "N", "W", "C4", "ASYNC", "BLE", "TRY", "PERF", "RET", "RUF", "S"]
+ignore = ["S101", "S105", "S307", "S310", "S311", "S603", "S607", "S608", "S609", "S701"]
