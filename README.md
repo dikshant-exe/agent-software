@@ -36,7 +36,10 @@ Every meaningful agent operation in AgentOS produces an **execution receipt** �
 | Reversible | Whether the operation can be reversed |
 | Evidence | Which audit records support the result |
 
-Receipts are cryptographically signed and stored immutably. They are not a superficial activity log — they are a fundamental architectural capability.
+Receipts are cryptographically signed and stored immutably **at the database
+layer** (SQLite triggers reject UPDATE/DELETE on `audit_events` and
+`execution_receipts`). They are not a superficial activity log — they are a
+fundamental architectural capability.
 
 ---
 
@@ -189,20 +192,40 @@ These are drafts, not legal opinions. Placeholders in brackets require real busi
 | Area | Status |
 |------|--------|
 | Core execution engine | Implemented |
-| Execution receipts | Implemented |
+| Execution receipts (signed + verifiable) | Implemented |
+| Immutable audit log (DB-enforced triggers) | Implemented |
 | Capability registry | Implemented |
-| Permissions (RBAC + ABAC) | Implemented |
+| Permissions (RBAC + ABAC, fail-closed) | Implemented |
 | Human approvals | Implemented |
-| Workflow orchestration | Implemented |
+| Workflow orchestration | Implemented (no compensation/rollback) |
 | REST API (v1) | Implemented |
+| Python SDK | Implemented |
+| TypeScript SDK | Implemented |
 | Frontend dashboard | Implemented |
-| Legal pages (draft) | Implemented |
-| SEO (sitemap, robots, meta) | Implemented |
-| Tests | Implemented (untested — Python not available in build env) |
+| MCP server adapter | Implemented (feature flag, stdio) |
+| Webhooks (signed delivery) | Implemented |
+| Execution retry | Implemented (basic) |
+| Execution replay | Implemented |
+| Backup / restore | Implemented (CLI) |
 | Docker / Compose | Implemented |
+| CI / automated tests | Implemented (GitHub Actions) |
+| Legal pages (drafts) | Implemented |
+| SEO (sitemap, robots, meta) | Implemented |
 | Billing | Not implemented (feature flag) |
 | Email | Not implemented (feature flag) |
-| MCP integration | Not implemented (feature flag) |
+| Hard execution timeouts | Not enforced (stored, best-effort only) |
+| Concurrency limiting | Configured, not enforced |
+| Distributed rate limiting | Not implemented (single-process in-memory) |
+
+---
+
+### Known limitations
+- **Execution timeouts**: `timeout_seconds` is stored on tasks/executions but is not enforced at the OS level. Long-running capabilities run to completion unless they return.
+- **Concurrency**: `MAX_CONCURRENT_EXECUTIONS` is configured but not enforced; executions run sequentially within a single server process.
+- **Distributed rate limiting**: rate limiting is per-process in-memory. For multiple nodes, replace with a shared store (e.g., Redis).
+- **Compensation**: workflow failure isolation continues other steps, but earlier step effects are not automatically rolled back. Add compensation logic in capability handlers where needed.
+- **Production readiness**: this is not certified or independently audited. Do not deploy to production handling sensitive data without a professional security review.
+
 
 ---
 
