@@ -1,6 +1,6 @@
 /* AgentOS Frontend Application — vanilla JS, no build step */
 
-const API_BASE = "/api";
+const API_BASE = "/api/v1";
 const CSRF_TOKEN_NAME = "X-CSRF-Token";
 
 class AgentOSAPI {

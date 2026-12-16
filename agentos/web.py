@@ -21,7 +21,7 @@ from .audit import AuditExplorer
 
 FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend"
 TEMPLATES_DIR = FRONTEND_DIR / "templates"
-STATIC_DIR = FRONTEND_DIR / "static"
+STATIC_DIR = FRONTEND_DIR
 
 
 class WebError(Exception):
