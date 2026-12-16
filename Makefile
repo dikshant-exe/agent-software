@@ -22,7 +22,7 @@ test:
 	$(PY) -m pytest tests/ -v
 
 lint:
-	$(PY) -m ruff check agentos tests frontend || true
+	$(PY) -m ruff check agentos tests sdk
 
 clean:
 	rm -rf .pytest_cache __pycache__ agentos/__pycache__ tests/__pycache__ data/*.db data/*.db-wal data/*.db-shm build dist *.egg-info .venv
