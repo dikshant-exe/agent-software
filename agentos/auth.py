@@ -29,6 +29,7 @@ class Identity:
         actor_name: Optional[str] = None,
         scopes: Optional[list] = None,
         auth_method: str = "",
+        roles: Optional[list] = None,
     ):
         self.actor_type = actor_type
         self.actor_id = actor_id
@@ -37,6 +38,7 @@ class Identity:
         self.actor_name = actor_name
         self.scopes = scopes or []
         self.auth_method = auth_method
+        self.roles = tuple(roles or [])
 
     def to_dict(self) -> dict:
         return {
@@ -47,6 +49,7 @@ class Identity:
             "actor_name": self.actor_name,
             "scopes": self.scopes,
             "auth_method": self.auth_method,
+            "roles": list(self.roles),
         }
 
 
@@ -79,6 +82,7 @@ def authenticate_user(email: str, password: str) -> Identity:
         organization_id=row["organization_id"],
         actor_name=row["name"] or row["email"],
         auth_method="password",
+        roles=[row["role"]],
     )
 
 

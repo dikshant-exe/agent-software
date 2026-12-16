@@ -1,7 +1,8 @@
 """Permissions engine — RBAC + ABAC policy evaluation.
 
 Evaluates whether an identity can perform an action on a resource.
-All decisions are auditable and enforced server-side.
+All decisions are auditable and enforced server-side. Authorization fails
+closed: if no matching allow policy exists, access is denied.
 """
 
 from __future__ import annotations
@@ -20,28 +21,33 @@ class PermissionError(Exception):
 class PolicyEngine:
     def __init__(self, organization_id: str):
         self.organization_id = organization_id
-        self._permissions_cache: dict[str, dict] = {}
-        self._policies_cache: list[dict] = []
-        self._loaded = False
+        self._permissions_by_id: dict[str, dict] = {}
+        self._policies: list[dict] = []
 
     def _load(self) -> None:
-        if self._loaded:
-            return
+        """Load permissions and policies fresh from the database.
+
+        Reloads on every call so that policy changes take effect
+        immediately — there is no stale cache that could authorize a
+        revoked permission or deny a newly granted one.
+        """
+        self._permissions_by_id = {}
+        self._policies = []
         with db.cursor() as cur:
             cur.execute(
                 "SELECT * FROM permissions WHERE organization_id = ?",
                 (self.organization_id,),
             )
             for row in cur.fetchall():
-                self._permissions_cache[row["slug"]] = dict(row)
+                self._permissions_by_id[row["id"]] = dict(row)
             cur.execute(
                 "SELECT * FROM policies WHERE organization_id = ?",
                 (self.organization_id,),
             )
-            self._policies_cache = [dict(row) for row in cur.fetchall()]
-        self._loaded = True
+            self._policies = [dict(row) for row in cur.fetchall()]
 
-    def _eval_conditions(self, conditions: dict, context: dict) -> bool:
+    @staticmethod
+    def _eval_conditions(conditions: dict, context: dict) -> bool:
         """Evaluate ABAC conditions against request context."""
         if not conditions:
             return True
@@ -54,6 +60,54 @@ class PolicyEngine:
                 return False
         return True
 
+    def _policy_matches(
+        self,
+        policy: dict,
+        identity: Identity,
+        action: str,
+        resource_type: str,
+        resource_id: Optional[str],
+        context: dict,
+    ) -> bool:
+        """Return True if a single policy applies to this request."""
+        perm = self._permissions_by_id.get(policy["permission_id"])
+        if not perm:
+            return False
+        # Action must match, or be "manage" which matches any action.
+        if perm["action"] not in (action, "manage"):
+            return False
+        # Resource type must match, or be wildcard "*".
+        if perm["resource_type"] not in (resource_type, "*"):
+            return False
+        # ABAC conditions.
+        if not self._eval_conditions(
+            json.loads(policy["conditions"] or "{}"), context
+        ):
+            return False
+        # Expiry.
+        if security_expired(policy):
+            return False
+        # Subject must match the identity.
+        subject_type = policy["subject_type"]
+        subject_id = policy["subject_id"]
+        if subject_type == "agent":
+            if identity.actor_type != "agent":
+                return False
+            if identity.actor_id != subject_id:
+                return False
+        elif subject_type == "user":
+            if identity.actor_type != "user":
+                return False
+            if identity.actor_id != subject_id:
+                return False
+        elif subject_type == "role":
+            if subject_id not in identity.roles:
+                return False
+        else:
+            # Unknown subject type — fail closed.
+            return False
+        return True
+
     def can(
         self,
         identity: Identity,
@@ -62,7 +116,11 @@ class PolicyEngine:
         resource_id: Optional[str] = None,
         context: Optional[dict] = None,
     ) -> bool:
-        """Return True if the identity is allowed to perform the action."""
+        """Return True if the identity is allowed to perform the action.
+
+        Fails closed: returns False unless a matching allow policy exists
+        and no matching deny policy overrides it.
+        """
         context = context or {}
         context.update(
             {
@@ -77,49 +135,22 @@ class PolicyEngine:
 
         self._load()
 
-        # Deny-override: any matching deny policy wins
-        for policy in self._policies_cache:
-            if policy["subject_type"] == "role":
-                # Role matching would need user/agent role lookup
+        # Deny-override: any matching deny policy wins immediately.
+        for policy in self._policies:
+            if policy["effect"] != "deny":
                 continue
-            if policy["subject_type"] == "agent" and policy["subject_id"] != identity.actor_id:
-                continue
-            if policy["subject_type"] == "user" and policy["subject_id"] != identity.actor_id:
-                continue
-            perm = self._permissions_cache.get(policy["permission_id"])
-            if not perm:
-                continue
-            if perm["action"] != action and perm["action"] != "manage":
-                continue
-            if perm["resource_type"] != resource_type and perm["resource_type"] != "*":
-                continue
-            if not self._eval_conditions(json.loads(policy["conditions"] or "{}"), context):
-                continue
-            if security_expired(policy):
-                continue
-            if policy["effect"] == "deny":
+            if self._policy_matches(
+                policy, identity, action, resource_type, resource_id, context
+            ):
                 return False
 
-        # Allow: at least one matching allow policy
-        for policy in self._policies_cache:
-            if policy["subject_type"] == "role":
+        # Allow: at least one matching allow policy.
+        for policy in self._policies:
+            if policy["effect"] != "allow":
                 continue
-            if policy["subject_type"] == "agent" and policy["subject_id"] != identity.actor_id:
-                continue
-            if policy["subject_type"] == "user" and policy["subject_id"] != identity.actor_id:
-                continue
-            perm = self._permissions_cache.get(policy["permission_id"])
-            if not perm:
-                continue
-            if perm["action"] != action and perm["action"] != "manage":
-                continue
-            if perm["resource_type"] != resource_type and perm["resource_type"] != "*":
-                continue
-            if not self._eval_conditions(json.loads(policy["conditions"] or "{}"), context):
-                continue
-            if security_expired(policy):
-                continue
-            if policy["effect"] == "allow":
+            if self._policy_matches(
+                policy, identity, action, resource_type, resource_id, context
+            ):
                 return True
 
         return False

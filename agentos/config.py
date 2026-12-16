@@ -95,6 +95,9 @@ FEATURE_MCP = env_bool("FEATURE_MCP", False)
 # Security
 # ---------------------------------------------------------------------------
 
+# CSP currently permits 'unsafe-inline' for scripts and styles because some
+# frontend templates still use inline <script> blocks. For a stricter
+# production CSP, move inline scripts to external files and use nonces.
 CSP_POLICY = (
     "default-src 'self'; "
     "script-src 'self' 'unsafe-inline'; "
@@ -155,3 +158,67 @@ ENABLED_FEATURES = {
 
 def is_feature_enabled(name: str) -> bool:
     return ENABLED_FEATURES.get(name, False)
+
+
+# ---------------------------------------------------------------------------
+# Production configuration validation
+# ---------------------------------------------------------------------------
+
+DEFAULT_SECRET = "dev-secret-change-me-in-production"
+
+
+def validate_production() -> list[str]:
+    """Return a list of configuration problems for production deployments.
+
+    Call this at startup when APP_ENV == "production". Returns an empty
+    list when the configuration is acceptable.
+    """
+    problems: list[str] = []
+
+    if APP_ENV != "production":
+        return problems
+
+    if APP_SECRET == DEFAULT_SECRET or not APP_SECRET:
+        problems.append(
+            "APP_SECRET is using the default development value. "
+            "Set APP_SECRET to a strong, randomly generated value."
+        )
+
+    if APP_DEBUG:
+        problems.append(
+            "APP_DEBUG is true. Set APP_DEBUG=false in production."
+        )
+
+    if not SESSION_COOKIE_SECURE:
+        problems.append(
+            "SESSION_COOKIE_SECURE is false. Set SESSION_COOKIE_SECURE=true "
+            "in production (requires HTTPS)."
+        )
+
+    if SESSION_COOKIE_SAMESITE.lower() not in ("lax", "strict"):
+        problems.append(
+            "SESSION_COOKIE_SAMESITE must be 'lax' or 'strict' in production."
+        )
+
+    if not SESSION_COOKIE_HTTPONLY:
+        problems.append(
+            "SESSION_COOKIE_HTTPONLY must be true in production."
+        )
+
+    if APP_URL.startswith("http://") and "localhost" not in APP_URL:
+        problems.append(
+            "APP_URL uses http:// for a non-localhost host. "
+            "Use https:// in production."
+        )
+
+    return problems
+
+
+def require_production_config() -> None:
+    """Raise RuntimeError if production configuration is insecure."""
+    problems = validate_production()
+    if problems:
+        detail = "\n  - " + "\n  - ".join(problems)
+        raise RuntimeError(
+            "AgentOS production configuration is insecure:\n" + detail
+        )

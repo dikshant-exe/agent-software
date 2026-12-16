@@ -9,13 +9,17 @@ from __future__ import annotations
 from . import config, db
 from . import security_middleware
 from .api import application as api_app
-from .web import web_app, not_found, forbidden, server_error
+from .web import web_app
 
 
 def create_app():
     """Build the WSGI application."""
     # Initialize database on startup
     db.init_db()
+
+    # Reject insecure production configuration before serving traffic.
+    if config.APP_ENV == "production":
+        config.require_production_config()
 
     def app(environ, start_response):
         path = environ.get("PATH_INFO", "")
