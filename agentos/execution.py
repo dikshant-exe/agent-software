@@ -283,6 +283,7 @@ class ExecutionEngine:
         execution_id = security.generate_id()
         correlation_id = str(uuid.uuid4())
         now = security.current_timestamp()
+        self._current_execution_id = execution_id
 
         # Validate input again
         input_payload = json.loads(task["input_payload"] or "{}")
@@ -319,7 +320,9 @@ class ExecutionEngine:
             )
 
         try:
-            output_payload = self._run_capability(capability, input_payload, identity)
+            output_payload = self._run_capability_with_retries(
+                capability, input_payload, identity, task["max_retries"]
+            )
             self._complete_execution(execution_id, output_payload, None, None, correlation_id)
             self._audit(
                 actor_type=identity.actor_type,
@@ -328,7 +331,7 @@ class ExecutionEngine:
                 resource_type="execution",
                 resource_id=execution_id,
                 outcome="success",
-                details={"capability_id": capability["id"]},
+                details={"capability_id": capability["id"], "retries": execution.get("retry_count", 0)},
             )
             return self.get_execution(execution_id)
         except Exception as exc:  # noqa: BLE001
@@ -391,6 +394,38 @@ class ExecutionEngine:
 
         # Unknown capability - in production this dispatches to runners
         raise ExecutionError(f"No runner registered for capability: {slug}")
+
+    def _run_capability_with_retries(
+        self,
+        capability: dict,
+        input_payload: dict,
+        identity: Identity,
+        max_retries: int,
+    ) -> dict:
+        """Run a capability with retry on failure.
+
+        Retries are counted and persisted to the executions row. The last
+        error is propagated if all retries are exhausted.
+        """
+        last_error: Optional[Exception] = None
+        for attempt in range(max_retries + 1):
+            if attempt > 0:
+                # Record the retry attempt.
+                with db.transaction() as conn:
+                    conn.execute(
+                        "UPDATE executions SET retry_count = ? WHERE id = ?",
+                        (attempt, self._current_execution_id),
+                    )
+            try:
+                return self._run_capability(capability, input_payload, identity)
+            except Exception as exc:  # noqa: BLE001
+                last_error = exc
+                # If this was the final attempt, stop retrying.
+                if attempt >= max_retries:
+                    break
+        # All retries exhausted — re-raise the last error so the caller
+        # records a failed execution.
+        raise last_error  # type: ignore[misc]
 
     def _safe_eval(self, node, allowed_ops):  # noqa: ANN001
         import ast

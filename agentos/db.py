@@ -412,6 +412,33 @@ CREATE INDEX IF NOT EXISTS idx_audit_created ON audit_events(created_at);
 CREATE INDEX IF NOT EXISTS idx_api_keys_user ON api_keys(user_id);
 CREATE INDEX IF NOT EXISTS idx_usage_org ON usage_records(organization_id);
 CREATE INDEX IF NOT EXISTS idx_usage_recorded ON usage_records(recorded_at);
+
+-- Append-only integrity: audit events and execution receipts must never be
+-- updated or deleted. These triggers make the "immutable audit log" claim
+-- enforceable at the database layer, not just a documentation statement.
+CREATE TRIGGER IF NOT EXISTS audit_events_no_update
+BEFORE UPDATE ON audit_events
+BEGIN
+    SELECT RAISE(ABORT, 'audit_events is append-only; updates are prohibited');
+END;
+
+CREATE TRIGGER IF NOT EXISTS audit_events_no_delete
+BEFORE DELETE ON audit_events
+BEGIN
+    SELECT RAISE(ABORT, 'audit_events is append-only; deletes are prohibited');
+END;
+
+CREATE TRIGGER IF NOT EXISTS execution_receipts_no_update
+BEFORE UPDATE ON execution_receipts
+BEGIN
+    SELECT RAISE(ABORT, 'execution_receipts is append-only; updates are prohibited');
+END;
+
+CREATE TRIGGER IF NOT EXISTS execution_receipts_no_delete
+BEFORE DELETE ON execution_receipts
+BEGIN
+    SELECT RAISE(ABORT, 'execution_receipts is append-only; deletes are prohibited');
+END;
 """
 
 __all__ = [

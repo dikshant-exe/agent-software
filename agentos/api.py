@@ -17,7 +17,6 @@ from .execution import (
     ExecutionNotFoundError,
     TaskNotFoundError,
 )
-from .workflows import WorkflowEngine, WorkflowNotFoundError
 from .audit import AuditExplorer
 from .security_middleware import apply_security_middleware
 
@@ -194,14 +193,7 @@ def create_api_router() -> APIRouter:
         org_id = identity.organization_id
         engine = ExecutionEngine(org_id)
         try:
-            receipt = engine.generate_receipt(receipt_id) if False else None
-        except Exception:
-            pass
-        # Actually verify existing receipt
-        from .execution import ExecutionEngine as EE
-        eng = EE(org_id)
-        try:
-            verification = eng.verify_receipt(receipt_id)
+            verification = engine.verify_receipt(receipt_id)
         except ExecutionNotFoundError:
             return error_response(404, "not_found", "Receipt not found")
         return json_response(verification)
@@ -420,6 +412,10 @@ def api_app(environ, start_response):
             ],
         )
         return [body]
+
+    # Health check is unauthenticated so orchestrators can probe the service.
+    if path == "/v1/health" and method == "GET":
+        return health(environ, None)
 
     try:
         identity = resolve_api_identity(environ)

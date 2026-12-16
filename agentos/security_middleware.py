@@ -36,7 +36,13 @@ class SecurityHeadersMiddleware:
 
 
 class RateLimitMiddleware:
-    """Token-bucket rate limiter per IP address (in-memory)."""
+    """Token-bucket rate limiter per IP address.
+
+    Implementation note: this is a single-process, in-memory bucket. It is
+    effective for a single server instance but is NOT distributed across
+    multiple nodes. For horizontal scaling, replace this with a shared
+    store (e.g., Redis) behind the same interface.
+    """
 
     def __init__(self, app: Callable, requests: int = 120, window: int = 60):
         self.app = app
