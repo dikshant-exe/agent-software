@@ -71,9 +71,15 @@ def cursor() -> Iterator[sqlite3.Cursor]:
 
 
 def init_db() -> None:
-    """Create schema and run migrations if needed."""
-    with transaction() as conn:
-        conn.executescript(SCHEMA)
+    """Create schema and run migrations if needed.
+
+    sqlite3.Connection.executescript() implicitly commits any pending
+    transaction before running its script. Keep it outside transaction() so
+    the context manager does not attempt to COMMIT a transaction SQLite has
+    already closed.
+    """
+    conn = get_connection()
+    conn.executescript(SCHEMA)
 
 
 def migrate() -> None:
