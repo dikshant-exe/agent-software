@@ -5,6 +5,13 @@ import sqlite3
 from agentos import db
 
 
+def test_init_db_does_not_leave_transaction_open(db_conn):
+    # executescript() manages its own transaction boundary in sqlite3.
+    # Initialization must not leave transaction() trying to commit a closed one.
+    db.init_db()
+    assert db.get_connection().in_transaction is False
+
+
 def test_init_db_creates_core_tables(db_conn):
     with db.cursor() as cur:
         cur.execute(
